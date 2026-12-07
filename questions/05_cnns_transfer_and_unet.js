@@ -94,15 +94,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "05-q06",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
       topic: "Comparing Decoder Upsampling Mechanisms",
       difficulty: "medium",
-      question: "Compare the three upsampling methods covered in the lecture: (1) Nearest-neighbour / \"Bed of nails\", (2) Max Unpooling, and (3) Transposed Convolution (`nn.ConvTranspose2d`). For each method, explain how it maps a low-resolution feature map to a higher-resolution grid, what extra information (if any) it requires from the encoder, and whether it has trainable parameters.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Nearest-neighbour / Bed of nails:** Nearest-neighbour repeats each input pixel across a larger block (e.g., `2x2`); Bed of nails places each input value in one corner of the upsampled block and fills the remaining cells with zeros. Requires **no** encoder side-information; **0 trainable parameters**.\n2. **Max Unpooling:** Uses the saved `argmax` spatial indices recorded by a paired encoder `MaxPool2d(return_indices=True)` layer to place each pooled activation back into its exact pre-pooling coordinate, filling all other entries with zeros. Requires **encoder pooling indices**; **0 trainable parameters**.\n3. **Transposed Convolution (`ConvTranspose2d`):** Inserts $s - 1$ zeros between input elements, pads borders by $k - p - 1$, flips the kernel 180°, and applies a stride-1 convolution (equivalently stamping scaled copies of the learned kernel onto the output grid and summing overlaps). Requires **no** encoder indices; **contains learnable weights (and optional biases)**.",
+      question: "Comparing the three decoder upsampling methods—**Nearest-neighbour / Bed of nails**, **Max Unpooling**, and **Transposed Convolution (`nn.ConvTranspose2d`)**—which statement accurately distinguishes their encoder dependencies and learnable parameters?",
+      options: [
+        "Nearest-neighbour and Max Unpooling both learn spatial interpolation kernels during backpropagation, whereas `ConvTranspose2d` is parameter-free and reuses encoder `argmax` pooling indices.",
+        "Only Max Unpooling requires saved `argmax` indices from an encoder `MaxPool2d` (0 params), Nearest-neighbour needs neither indices nor params, and only `ConvTranspose2d` learns weights.",
+        "Both Max Unpooling and `ConvTranspose2d` require saved `argmax` indices from the encoder to position upsampled pixels, whereas only Nearest-neighbour operates independently with learnable weights."
+      ],
+      answerIndex: 1,
+      explanation: "Nearest-neighbour (repeating each pixel across a block) and Bed of nails (placing values in one corner with zeros elsewhere) have 0 trainable parameters and need no encoder side-information. Max Unpooling also has 0 trainable parameters, but requires the saved `argmax` indices from a paired encoder `MaxPool2d(return_indices=True)` to place activations back in their original coordinates. Only `ConvTranspose2d` learns weights (and optional biases) without needing encoder indices. Options A and C swap parameter ownership and pooling-index dependencies.",
       sourceSection: "## 3. U-nets and upsampling"
     },
     {
@@ -192,15 +196,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "05-q12",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
       topic: "Feature Extraction vs Full Fine-Tuning",
       difficulty: "hard",
-      question: "On Bees & Ants (244 training images), frozen-backbone **feature extraction** matched **full fine-tuning** at **94.8%** test accuracy while training much faster. Explain:\n1. How the two strategies differ in which parameters have `requires_grad=True` and what learning rate is typically chosen for full fine-tuning.\n2. Why frozen feature extraction matches full fine-tuning on Bees & Ants (both statistically and computationally).\n3. Two concrete conditions under which full fine-tuning (or unfreezing deeper blocks) should be preferred over freezing the entire backbone.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Mechanics:** Feature extraction sets `param.requires_grad = False` across the pretrained backbone and trains only the newly replaced classification head (`model.fc`). Full fine-tuning leaves all layers trainable and updates the entire network with a **small learning rate** (e.g., `1e-3` or `1e-4`) so pretrained features are gently adapted rather than destroyed.\n2. **Why feature extraction excels here:** With only 244 images, updating 11.7M parameters risks overfitting, and because Bees & Ants is visually very close to ImageNet (natural RGB photos including insects), frozen ImageNet features are already linearly separable; skipping backbone backward passes also cuts compute and memory substantially.\n3. **When to prefer full fine-tuning:** (a) When the target dataset is **much larger** (enough data to adapt deeper filters without overfitting), and/or (b) when the target domain **diverges moderately from ImageNet** (e.g., medical scans, satellite imagery, or industrial X-rays) so mid- and high-level representations must adapt.",
+      question: "On Bees & Ants (244 training images), frozen-backbone **feature extraction** matched **full fine-tuning** at **94.8%** test accuracy while training much faster. Under which scenario should you instead prefer **full fine-tuning** (with a small learning rate) over freezing the entire ImageNet backbone?",
+      options: [
+        "When the target dataset has fewer than 100 images of everyday natural-scene animals, so unfreezing all 11.7M weights prevents the linear head from underfitting the small sample.",
+        "When the target dataset has identical classes to ImageNet and strict GPU memory limits apply, because unfreezing all layers avoids storing intermediate activations for `model.fc`.",
+        "When the target dataset is much larger and/or diverges moderately from ImageNet (e.g., medical or satellite imagery), so mid- and high-level filters can adapt without severe overfitting."
+      ],
+      answerIndex: 2,
+      explanation: "Frozen feature extraction works best when the target dataset is small and visually similar to ImageNet (like Bees & Ants), avoiding overfitting and cutting backward-pass compute/memory. Full fine-tuning (using a small LR such as `1e-3` or `1e-4` so pretrained representations are gently adapted rather than destroyed) is preferred when the target dataset is much larger and/or shifts moderately away from natural RGB photos (e.g., medical scans or satellite imagery). Option A risks severe overfitting on <100 images; Option B is backwards because unfreezing the backbone *increases* activation memory for backpropagation.",
       sourceSection: "## 4. Transfer learning"
     },
     {
@@ -273,15 +281,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "05-q17",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "shape_trace",
       topic: "ResNet Downsampling BasicBlock Trace",
       difficulty: "hard",
-      question: "An input tensor `x` of shape `(16, 64, 56, 56)` enters a ResNet-18 downsampling `BasicBlock`:\n```python\n# Main branch\nh = F.relu(bn1(nn.Conv2d(64, 128, kernel_size=3, stride=2, padding=1, bias=False)(x)))\nh = bn2(nn.Conv2d(128, 128, kernel_size=3, stride=1, padding=1, bias=False)(h))\n\n# Shortcut branch (downsample)\ns = bn_s(nn.Conv2d(64, 128, kernel_size=1, stride=2, padding=0, bias=False)(x))\n\nout = F.relu(h + s)\n```\nTrace the exact tensor shape after each convolution (`h` after conv1, `h` after conv2, and `s`), and explain both reasons why the `1x1` stride-2 shortcut projection is required here instead of `h + x`.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Main conv1 (`k=3, s=2, p=1`):** $H = \\lfloor (56 + 2(1) - 3)/2 \\rfloor + 1 = \\lfloor 55/2 \\rfloor + 1 = 27 + 1 = 28 \\implies$ **`(16, 128, 28, 28)`**.\n2. **Main conv2 (`k=3, s=1, p=1`):** $(28 + 2 - 3)/1 + 1 = 28 \\implies$ **`(16, 128, 28, 28)`**.\n3. **Shortcut conv (`k=1, s=2, p=0`):** $\\lfloor (56 + 0 - 1)/2 \\rfloor + 1 = \\lfloor 55/2 \\rfloor + 1 = 27 + 1 = 28 \\implies$ **`(16, 128, 28, 28)`**.\n4. **Why `1x1` stride-2 shortcut is needed:** Direct element-wise addition `h + x` fails for **two** mismatches: channel depth (`128` vs `64`) and spatial resolution (`28x28` vs `56x56`). The `1x1` stride-2 convolution projects both simultaneously so `s` matches `h`.",
+      question: "An input tensor `x` of shape `(16, 64, 56, 56)` enters a ResNet-18 downsampling `BasicBlock`:\n```python\n# Main branch\nh = F.relu(bn1(nn.Conv2d(64, 128, kernel_size=3, stride=2, padding=1, bias=False)(x)))\nh = bn2(nn.Conv2d(128, 128, kernel_size=3, stride=1, padding=1, bias=False)(h))\n\n# Shortcut branch (downsample)\ns = bn_s(nn.Conv2d(64, 128, kernel_size=1, stride=2, padding=0, bias=False)(x))\n\nout = F.relu(h + s)\n```\nWhat is the exact shape of `out`, and why is the `1x1` stride-2 shortcut projection required instead of `h + x`?",
+      options: [
+        "`(16, 128, 28, 28)`; `h + x` fails on both channel depth (`128` vs `64`) and spatial size (`28x28` vs `56x56`), which the `1x1` stride-2 conv aligns simultaneously.",
+        "`(16, 128, 28, 28)`; `h + x` only fails on channel depth (`128` vs `64`), because PyTorch automatically broadcasts `56x56` down to `28x28` during element-wise addition.",
+        "`(16, 128, 29, 29)`; `h + x` fails on both channel depth (`128` vs `64`) and spatial size (`29x29` vs `56x56`), requiring a `1x1` stride-2 conv to match shapes."
+      ],
+      answerIndex: 0,
+      explanation: "Trace both branches:\n- Main `conv1` (`k=3, s=2, p=1`): $H = \\lfloor (56 + 2 - 3)/2 \\rfloor + 1 = \\lfloor 55/2 \\rfloor + 1 = 28 \\implies$ `(16, 128, 28, 28)`.\n- Main `conv2` (`k=3, s=1, p=1`): preserves `(16, 128, 28, 28)`.\n- Shortcut `1x1` conv (`k=1, s=2, p=0`): $\\lfloor (56 - 1)/2 \\rfloor + 1 = \\lfloor 55/2 \\rfloor + 1 = 28 \\implies$ `(16, 128, 28, 28)`.\nDirect `h + x` fails on both channel depth (`128` vs `64`) and spatial resolution (`28x28` vs `56x56`), so the `1x1` stride-2 projection aligns both simultaneously. Option B falsely claims PyTorch broadcasts `56x56` to `28x28`; Option C rounds `55 / 2` up to `28` instead of floor division (`27 + 1 = 28`).",
       sourceSection: "## 2. Important CNN architectures"
     },
     {
@@ -354,15 +366,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "05-q22",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "param_count",
       topic: "U-Net Decoder Block Parameter Count",
       difficulty: "hard",
-      question: "Compute the exact total number of trainable parameters in this U-Net decoder block:\n```python\nself.up = nn.ConvTranspose2d(128, 64, kernel_size=2, stride=2, bias=True)\n# Output of self.up (64 ch) is concatenated with encoder skip (64 ch) -> 128 ch\nself.conv = nn.Conv2d(128, 64, kernel_size=3, padding=1, bias=False)\nself.bn   = nn.BatchNorm2d(64)\nself.act  = nn.ReLU()\n```\nShow the exact breakdown for every layer.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n- `self.up` (`ConvTranspose2d(128, 64, k=2, bias=True)`): $128 \\times 64 \\times 2 \\times 2 + 64 = 32,768 + 64 = \\mathbf{32,832}$.\n- `self.conv` (`Conv2d(128, 64, k=3, bias=False)`): $64 \\times 128 \\times 3 \\times 3 = \\mathbf{73,728}$.\n- `self.bn` (`BatchNorm2d(64)`): $2 \\times 64 = \\mathbf{128}$.\n- `self.act` (`ReLU`): **0**.\n- **Total trainable parameters:** $32,832 + 73,728 + 128 = \\mathbf{106,688}$.",
+      question: "How many total **trainable** parameters are in the U-Net decoder block below?\n```python\nself.up = nn.ConvTranspose2d(128, 64, kernel_size=2, stride=2, bias=True)\n# Output of self.up (64 ch) is concatenated with encoder skip (64 ch) -> 128 ch\nself.conv = nn.Conv2d(128, 64, kernel_size=3, padding=1, bias=False)\nself.bn   = nn.BatchNorm2d(64)\nself.act  = nn.ReLU()\n```",
+      options: [
+        "`106,752`",
+        "`106,688`",
+        "`106,560`"
+      ],
+      answerIndex: 1,
+      explanation: "Sum trainable parameters across every layer (`ReLU` has 0):\n- `self.up` (`ConvTranspose2d(128, 64, k=2, bias=True)`): $128 \\times 64 \\times 2 \\times 2 + 64 = 32,768 + 64 = 32,832$.\n- `self.conv` (`Conv2d(128, 64, k=3, bias=False)`): $64 \\times 128 \\times 3 \\times 3 = 73,728$.\n- `self.bn` (`BatchNorm2d(64)`): $2 \\times 64 = 128$.\nTotal $= 32,832 + 73,728 + 128 = 106,688$. Option A (`106,752`) forgets `bias=False` on `self.conv` ($+64$); Option C (`106,560`) omits `BatchNorm2d(64)` ($-128$).",
       sourceSection: "## 3. U-nets and upsampling"
     },
     {
@@ -418,15 +434,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "05-q26",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "debug_code",
       topic: "Epoch Loss Averaging Bug with Uneven Final Batch",
       difficulty: "hard",
-      question: "A student writes the following epoch loss calculation using `nn.CrossEntropyLoss()` (default `reduction='mean'`):\n```python\ntrain_loss = 0.0\nfor X, y in train_loader:  # batch_size=32, dataset size=244 (7 batches of 32 + 1 batch of 20)\n    optimizer.zero_grad()\n    loss = criterion(model(X), y)\n    loss.backward()\n    optimizer.step()\n    train_loss += loss.item()\nepoch_loss = train_loss / len(train_loader.dataset)\n```\nExplain: (1) what is wrong with `epoch_loss` and by roughly what factor it is mis-scaled, (2) why simply dividing by `len(train_loader)` (`8`) is *still* slightly biased here, and (3) the exact 2-line fix that computes the true per-sample epoch loss.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Bug & scale error:** `CrossEntropyLoss(reduction='mean')` already averages loss over the current batch. Summing 8 batch means and dividing by `len(train_loader.dataset)` (`244`) divides by the batch size a *second* time, underestimating `epoch_loss` by roughly `244 / 8 ≈ 30.5×`.\n2. **Why `/ len(train_loader)` is still slightly biased:** Because `244` is not divisible by `32`, the final batch has only `20` samples. Averaging the 8 batch means equally over-weights those 20 final-batch samples relative to the 224 earlier samples.\n3. **Exact fix:** Weight each batch mean by its actual sample count `X.size(0)` before dividing by `len(train_loader.dataset)`:\n```python\ntrain_loss += loss.item() * X.size(0)\n# after loop:\nepoch_loss = train_loss / len(train_loader.dataset)\n```",
+      question: "A student computes epoch training loss using `nn.CrossEntropyLoss()` (default `reduction='mean'`):\n```python\ntrain_loss = 0.0\nfor X, y in train_loader:  # batch_size=32, dataset size=244 (7 batches of 32 + 1 of 20)\n    optimizer.zero_grad()\n    loss = criterion(model(X), y)\n    loss.backward()\n    optimizer.step()\n    train_loss += loss.item()\nepoch_loss = train_loss / len(train_loader.dataset)\n```\nWhat is wrong with `epoch_loss`, and how should it be fixed for an exact per-sample average?",
+      options: [
+        "It overestimates the true epoch loss by ~30.5× because `reduction='mean'` sums over all 244 samples; fix by dividing `train_loss` by `len(train_loader)` (`8`) for an unbiased average.",
+        "It underestimates the true epoch loss by ~8× because `loss.item()` drops gradients; fix by accumulating `train_loss += loss` and dividing by `len(train_loader)` (`8`) after the loop.",
+        "It underestimates the true epoch loss by ~30.5× (and `/ len(train_loader)` still over-weights the 20-sample final batch); fix with `train_loss += loss.item() * X.size(0)` before `/ 244`."
+      ],
+      answerIndex: 2,
+      explanation: "`CrossEntropyLoss(reduction='mean')` already averages loss over the current batch. Summing 8 batch means and dividing by `len(train_loader.dataset)` (`244`) divides by the batch size a second time, underestimating `epoch_loss` by `244 / 8 = 30.5×`. Simply dividing by `len(train_loader)` (`8`) is still biased because it weights the final 20-sample batch equally with the seven 32-sample batches. The exact fix is `train_loss += loss.item() * X.size(0)` followed by `train_loss / len(train_loader.dataset)`. Option A reverses the scaling error and misses the uneven-batch bias; Option B misattributes the bug to `loss.item()` (and accumulating `loss` tensors leaks the autograd graph).",
       sourceSection: "## 2. Transfer learning from ImageNet to Bees and Ants"
     }
   ]

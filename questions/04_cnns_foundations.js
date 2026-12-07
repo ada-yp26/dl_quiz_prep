@@ -94,15 +94,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "04-q06",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
       topic: "Activation Maximisation & Total Variation",
       difficulty: "hard",
-      question: "In **activation maximisation**, we visualise what a specific hidden filter `fi` in a trained CNN responds to by optimising `loss = -f[0, fi, 4, 4] + lambda * total_variation(x)`. Explain:\n1. Which tensor is passed to the optimiser, what happens to the model weights, and why `model.eval()` should be called first.\n2. Why there is a minus sign in front of `f[0, fi, 4, 4]`.\n3. What happens to the visualised image `x` if `lambda = 0`, and how Total Variation (TV) regularisation fixes this.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Optimised tensor & mode:** The synthetic input `x = nn.Parameter(torch.randn(1, 1, 28, 28))` is passed to the optimiser (`Adam([x], ...)`), while model weights remain fixed/frozen. Calling `model.eval()` disables stochastic `Dropout2d` masks and ensures `BatchNorm2d` uses stable running statistics instead of a single-image batch variance.\n2. **Minus sign:** PyTorch optimisers perform gradient *descent* (minimisation), so minimising `-f[0, fi, 4, 4]` performs gradient *ascent* to maximise the target filter's activation at `(4, 4)`.\n3. **Role of TV regularisation:** With `lambda = 0`, unconstrained pixel optimisation exploits high-frequency adversarial noise patterns that drive the neuron's activation arbitrarily high without resembling natural strokes/shapes. Adding `total_variation(x)` penalises large differences between neighbouring pixels, suppressing high-frequency noise and yielding smooth, interpretable visual patterns.",
+      question: "In **activation maximisation**, a trained CNN is placed in `model.eval()` and we minimise `loss = -f[0, fi, 4, 4] + lambda * total_variation(x)` using `Adam([x], lr=0.1)`. Why does this objective combine a negated activation term with Total Variation (TV) regularisation while optimising `x` instead of the network weights?",
+      options: [
+        "Minimising `-f[0, fi, 4, 4]` performs gradient ascent on `x` with frozen weights, while TV penalises sharp pixel jumps to suppress high-frequency adversarial noise.",
+        "Minimising `-f[0, fi, 4, 4]` performs gradient descent to align `x` with the filter's zero-mean weight distribution, while TV constrains the $L_2$ norm of the frozen convolutional kernels.",
+        "Minimising `-f[0, fi, 4, 4]` updates both `x` and `BatchNorm2d` running statistics simultaneously, while TV prevents `Dropout2d` masks from zeroing out the target channel `fi`."
+      ],
+      answerIndex: 0,
+      explanation: "Because PyTorch optimisers perform gradient *descent*, minimising `-f[0, fi, 4, 4]` with `Adam([x], ...)` performs gradient *ascent* on the synthetic input `x` while keeping all model weights fixed. Without TV (`lambda = 0`), unconstrained pixel optimisation exploits high-frequency adversarial noise patterns; adding `total_variation(x)` penalises large differences between neighbouring pixels to yield smooth, interpretable visual patterns. Option B is false (`-f` performs gradient ascent rather than zero-mean alignment, and TV regularises spatial differences in `x`, not kernel $L_2$ norms); Option C is false (`model.eval()` freezes `BatchNorm2d` running statistics and disables `Dropout2d`, and `Adam([x])` only updates `x`).",
       sourceSection: "## Excercise — Feature Maps, Activation Maximisation & Saliency Maps"
     },
     {
@@ -192,15 +196,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "04-q12",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
       topic: "BatchNorm2d & Dropout2d Behaviour",
       difficulty: "medium",
-      question: "On FashionMNIST (3 epochs), `LeNet5_bndr` (`Conv -> BatchNorm2d -> ReLU -> Dropout2d -> MaxPool`) improved test accuracy from 87% to 88%. Explain:\n1. How `BatchNorm2d` and `Dropout2d` change behaviour between `model.train()` and `model.eval()`—including what happens if you evaluate a single image (`batch_size=1`) while accidentally leaving `BatchNorm2d` in `train()` mode.\n2. Why `BatchNorm2d(C)` contributes $2C$ trainable parameters while its running mean and variance are excluded from `model.parameters()`.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **`train()` vs `eval()`:**\n   - `BatchNorm2d` normalises each channel using the current mini-batch's mean and variance during `train()` while updating running averages; during `eval()`, it freezes and uses the stored running mean/variance. If you evaluate with `batch_size=1` in `train()` mode on a spatial feature map (or `1x1` map), single-sample statistics are noisy (or variance is zero, causing a `ValueError` for `1x1` spatial size / `BatchNorm1d`) and pollute the running averages.\n   - `Dropout2d` zeroes whole channels with probability $p$ and scales remaining channels by $1/(1-p)$ during `train()`, and becomes an identity pass-through in `eval()`.\n2. **Trainable params vs buffers:** `BatchNorm2d(C)` learns per-channel affine scale $\\gamma$ and shift $\\beta$ ($2C$ trainable parameters updated by backprop). Its running mean and running variance are updated via exponential moving averages during forward passes (stored as non-trainable `buffers`), not by gradient descent.",
+      question: "On FashionMNIST, `LeNet5_bndr` (`Conv -> BatchNorm2d -> ReLU -> Dropout2d -> MaxPool`) improved test accuracy from 87% to 88%. What occurs if you evaluate a single image (`batch_size=1`) while accidentally leaving `LeNet5_bndr` in `model.train()` mode?",
+      options: [
+        "Both `BatchNorm2d` and `Dropout2d` automatically detect `batch_size=1` and fall back to inference behaviour, so predictions stay deterministic while running statistics remain frozen.",
+        "`BatchNorm2d` normalises using noisy single-image statistics and pollutes its running averages, while `Dropout2d` randomly zeroes whole channels and rescales survivors by $1/(1-p)$.",
+        "`BatchNorm2d` freezes its affine parameters $\\gamma, \\beta$ and stops normalising activations, while `Dropout2d` averages predictions across all $2^C$ channel masks during the forward pass."
+      ],
+      answerIndex: 1,
+      explanation: "In `model.train()` mode, `BatchNorm2d` normalises each channel using the current batch's mean and variance and updates its non-trainable running EMA buffers (distinct from its $2C$ trainable affine parameters $\\gamma, \\beta$), so evaluating a single image uses noisy stats and corrupts those buffers. Meanwhile, `Dropout2d` remains active, zeroing entire channels with probability $p$ and scaling surviving channels by $1/(1-p)$. Option A is false (PyTorch never auto-switches to `eval()` for `batch_size=1`); Option C is false (`BatchNorm2d` still normalises in `train()` mode and `Dropout2d` samples one mask rather than averaging all $2^C$ masks).",
       sourceSection: "# Excercise 1 to # Excercise 4"
     },
     {
@@ -273,15 +281,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "04-q17",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "shape_trace",
       topic: "Non-Square Input Floor Division & Dilation Trace",
       difficulty: "hard",
-      question: "Given a rectangular input `x` of shape `(16, 3, 29, 35)`, trace the exact output tensor shape after **each** of the three layers below (defaults: `dilation=1` unless specified):\n```python\nnet = nn.Sequential(\n    nn.Conv2d(3, 12, kernel_size=4, stride=2, padding=1),\n    nn.MaxPool2d(kernel_size=2, stride=2),\n    nn.Conv2d(12, 24, kernel_size=3, stride=1, padding=0, dilation=2)\n)\n```",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric (Step-by-Step Shapes):**\n1. **After `Conv2d(3, 12, k=4, s=2, p=1)`:**\n   - $H_1 = \\lfloor (29 + 2(1) - 4)/2 \\rfloor + 1 = \\lfloor 27/2 \\rfloor + 1 = 13 + 1 = 14$.\n   - $W_1 = \\lfloor (35 + 2(1) - 4)/2 \\rfloor + 1 = \\lfloor 33/2 \\rfloor + 1 = 16 + 1 = 17$.\n   - Shape: **`(16, 12, 14, 17)`**.\n2. **After `MaxPool2d(k=2, s=2)`:**\n   - $H_2 = \\lfloor 14 / 2 \\rfloor = 7$; $W_2 = \\lfloor 17 / 2 \\rfloor = 8$.\n   - Shape: **`(16, 12, 7, 8)`**.\n3. **After `Conv2d(12, 24, k=3, s=1, p=0, d=2)`:**\n   - Effective kernel $k_{\\text{eff}} = 2(3 - 1) + 1 = 5$.\n   - $H_3 = 7 - 5 + 1 = 3$; $W_3 = 8 - 5 + 1 = 4$.\n   - Final shape: **`(16, 24, 3, 4)`**.",
+      question: "Given a rectangular input `x` of shape `(16, 3, 29, 35)`, what is the exact final output tensor shape of `net(x)` below (defaults: `dilation=1` unless specified)?\n```python\nnet = nn.Sequential(\n    nn.Conv2d(3, 12, kernel_size=4, stride=2, padding=1),\n    nn.MaxPool2d(kernel_size=2, stride=2),\n    nn.Conv2d(12, 24, kernel_size=3, stride=1, padding=0, dilation=2)\n)\n```",
+      options: [
+        "`(16, 24, 5, 6)`",
+        "`(16, 24, 3, 5)`",
+        "`(16, 24, 3, 4)`"
+      ],
+      answerIndex: 2,
+      explanation: "Trace height and width step by step:\n1. `Conv2d(3, 12, k=4, s=2, p=1)`: $H_1 = \\lfloor (29 + 2(1) - 4)/2 \\rfloor + 1 = \\lfloor 27/2 \\rfloor + 1 = 14$; $W_1 = \\lfloor (35 + 2(1) - 4)/2 \\rfloor + 1 = \\lfloor 33/2 \\rfloor + 1 = 17 \\implies$ `(16, 12, 14, 17)`.\n2. `MaxPool2d(k=2, s=2)`: $H_2 = \\lfloor 14 / 2 \\rfloor = 7$; $W_2 = \\lfloor 17 / 2 \\rfloor = 8 \\implies$ `(16, 12, 7, 8)`.\n3. `Conv2d(12, 24, k=3, s=1, p=0, d=2)`: effective kernel $k_{\\text{eff}} = 2(3 - 1) + 1 = 5$, so $H_3 = 7 - 5 + 1 = 3$ and $W_3 = 8 - 5 + 1 = 4 \\implies$ `(16, 24, 3, 4)`.\nOption A (`(16, 24, 5, 6)`) ignores `dilation=2` in layer 3 ($7 - 3 + 1 = 5, 8 - 3 + 1 = 6$); Option B (`(16, 24, 3, 5)`) rounds `17 / 2` up to `9` in `MaxPool2d` instead of applying floor division.",
       sourceSection: "# Convolutions - extensions"
     },
     {
@@ -354,15 +366,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "04-q22",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "param_count",
       topic: "Parameter Efficiency: Conv2d vs Linear",
       difficulty: "medium",
-      question: "Compare the trainable parameter counts of two layers that both map a `(B, 3, 32, 32)` RGB image to an output with `16 * 32 * 32` activations (both using `bias=True`):\n1. `nn.Conv2d(3, 16, kernel_size=5, stride=1, padding=2, bias=True)`\n2. `nn.Linear(3 * 32 * 32, 16 * 32 * 32, bias=True)` on the flattened image.\nShow both exact calculations and state what this ratio illustrates about CNNs.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **`Conv2d(3, 16, k=5, bias=True)`:**\n   $16 \\times (3 \\times 5 \\times 5 + 1) = 16 \\times 76 = \\mathbf{1,216}$ trainable parameters.\n2. **`Linear(3072, 16384, bias=True)`:**\n   Input dim $= 3 \\times 32 \\times 32 = 3,072$; output dim $= 16 \\times 32 \\times 32 = 16,384$.\n   Params $= 16,384 \\times (3,072 + 1) = 50,331,648 + 16,384 = \\mathbf{50,348,032}$ (~50.35M) trainable parameters.\n3. **Takeaway:** Local receptive fields and spatial weight sharing make the convolutional layer over **41,400×** more parameter-efficient than a dense layer of equivalent output size.",
+      question: "Two layers both map a `(B, 3, 32, 32)` RGB image to an output with `16 * 32 * 32` activations (both using `bias=True`):\n1. `nn.Conv2d(3, 16, kernel_size=5, stride=1, padding=2, bias=True)`\n2. `nn.Linear(3 * 32 * 32, 16 * 32 * 32, bias=True)` on the flattened image.\nWhat are their exact trainable parameter counts?",
+      options: [
+        "`Conv2d`: `1,216`; `Linear`: `50,348,032`",
+        "`Conv2d`: `1,200`; `Linear`: `50,331,648`",
+        "`Conv2d`: `1,216`; `Linear`: `50,334,720`"
+      ],
+      answerIndex: 0,
+      explanation: "Calculate both layers explicitly:\n- `Conv2d(3, 16, k=5, bias=True)`: $16 \\times (3 \\times 5 \\times 5 + 1) = 16 \\times 76 = 1,216$ trainable parameters.\n- `Linear(3072, 16384, bias=True)`: input dim $= 3 \\times 32 \\times 32 = 3,072$, output dim $= 16 \\times 32 \\times 32 = 16,384$, giving $16,384 \\times (3,072 + 1) = 50,331,648 + 16,384 = 50,348,032$ parameters (over 41,400× larger due to lacking local receptive fields and weight sharing).\nOption B omits the bias terms on both layers (`-16` and `-16,384`); Option C mistakenly adds `in_features = 3,072` biases to `Linear` instead of `out_features = 16,384`.",
       sourceSection: "# How would you identify these images?"
     },
     {
@@ -418,15 +434,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "04-q26",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "debug_code",
       topic: "Debugging Unbatched Tensor & Missing Input Grad",
       difficulty: "medium",
-      question: "A student retrieves one test sample `img, label = test_dataset[0]` (where `img` has shape `(1, 28, 28)` and `requires_grad=False`) and runs:\n```python\nmodel.eval()\nlogp = model(img)\npred = logp.argmax(dim=1).item()\nsaliency = torch.autograd.grad(logp[0, pred], img)[0]\n```\nIdentify the **two** bugs in this snippet, explain precisely why each fails, and write the corrected code.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Bug 1 (Missing batch dimension):** `img` is 3D `(1, 28, 28)` instead of 4D `(1, 1, 28, 28)`. In `LeNet5_bndr` (which uses `BatchNorm2d` and `flatten(start_dim=1)`), passing a 3D tensor either crashes `BatchNorm2d` (expects 4D) or produces a 1D `logp` so `argmax(dim=1)` and `logp[0, pred]` fail. Fix: add a leading batch axis via `img.unsqueeze(0)`.\n2. **Bug 2 (Missing `requires_grad` on input):** Dataset tensors default to `requires_grad=False`, so `img` is not tracked as a differentiable leaf and `torch.autograd.grad(logp[0, pred], x)` raises a `RuntimeError`. Fix: `x = img.unsqueeze(0).clone().detach().requires_grad_(True)`.\n3. **Corrected code:**\n```python\nmodel.eval()\nx = img.unsqueeze(0).clone().detach().requires_grad_(True)\nlogp = model(x)\npred = logp.argmax(dim=1).item()\nsaliency = torch.autograd.grad(logp[0, pred], x)[0]\n```",
+      question: "A student retrieves one test sample `img, label = test_dataset[0]` (where `img` has shape `(1, 28, 28)` and `requires_grad=False`) and runs the following saliency snippet on `LeNet5_bndr`:\n```python\nmodel.eval()\nlogp = model(img)\npred = logp.argmax(dim=1).item()\nsaliency = torch.autograd.grad(logp[0, pred], img)[0]\n```\nWhich **pair** of bugs causes this snippet to fail?",
+      options: [
+        "`img` lacks a leading batch dimension (3D instead of 4D), and `model.eval()` disables autograd tracking so `logp` has no `grad_fn` for backpropagation.",
+        "`img` lacks a leading batch dimension (3D `(1, 28, 28)` instead of 4D `(1, 1, 28, 28)`), and `img` has `requires_grad=False` so `autograd.grad` cannot differentiate w.r.t. `img`.",
+        "`logp.argmax(dim=1)` detaches `logp` from the computation graph, and `test_dataset[0]` returns a `uint8` tensor that `Conv2d` rejects before `autograd.grad` runs."
+      ],
+      answerIndex: 1,
+      explanation: "First, `img` is 3D `(1, 28, 28)` rather than 4D `(1, 1, 28, 28)`, so `BatchNorm2d` in `LeNet5_bndr` rejects it (and even without BatchNorm, `logp` would lack the batch axis for `argmax(dim=1)` and `logp[0, pred]`). Second, dataset tensors default to `requires_grad=False`, so `torch.autograd.grad(..., x)` raises a `RuntimeError` unless we prepare `x = img.unsqueeze(0).clone().detach().requires_grad_(True)`. Option A is false (`model.eval()` does not disable autograd); Option C is false (`argmax` only computes an integer index without detaching `logp`, and `ToTensor()` returns `float32`).",
       sourceSection: "## Excercise — Feature Maps, Activation Maximisation & Saliency Maps"
     }
   ]

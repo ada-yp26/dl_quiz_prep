@@ -127,15 +127,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "10-q08",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
       topic: "BPTT Jacobian Analysis: Vanilla RNN vs LSTM",
       difficulty: "hard",
-      question: "Using the BPTT gradient chain rule, explain mathematically why a vanilla `tanh` RNN suffers from both vanishing and exploding gradients over long sequences, and show how the LSTM cell state update $c_t = f_t \\odot c_{t-1} + i_t \\odot \\tilde{c}_t$ mitigates vanishing gradients (including when an LSTM can still suffer vanishing gradients).",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Vanilla RNN BPTT chain:** $\\frac{\\partial h_t}{\\partial h_{t-k}} = \\prod_{j=1}^{k} \\text{diag}(\\tanh'(z_{t-j+1})) W_{hh}^T$. Since $\\tanh'(z) \\in (0, 1]$, if the largest singular value/eigenvalue of $W_{hh}$ is $< 1$, the product decays exponentially in $k$ (**vanishing gradients**). If the dominant eigenvalue is $> 1$ and $\\tanh$ is not saturated, the product grows exponentially (**exploding gradients**).\n2. **LSTM additive highway:** Because $c_t = f_t \\odot c_{t-1} + i_t \\odot \\tilde{c}_t$, the direct partial derivative is $\\frac{\\partial c_t}{\\partial c_{t-1}} = \\text{diag}(f_t)$ (plus indirect paths through $h_{t-1}$). There is no repeated $W_{hh}^T$ multiplication or $\\tanh'$ squashing on the main cell highway; when the network learns $f_t \\approx 1$, gradients flow backward across many steps with minimal decay.\n3. **Nuance:** If the forget gate saturates near $f_t \\approx 0$ across consecutive steps, the product $\\prod f_j$ will still shrink exponentially, intentionally resetting/vanishing gradients across forgotten segments.",
+      question: "In an LSTM cell update $c_t = f_t \\odot c_{t-1} + i_t \\odot \\tilde{c}_t$, why does the cell state mitigate vanishing gradients compared to a vanilla `tanh` RNN, and under what condition can gradients still vanish along the cell highway?",
+      options: [
+        "The direct Jacobian $\\frac{\\partial c_t}{\\partial c_{t-1}} = \\text{diag}(f_t)$ bypasses repeated $W_{hh}^T$ and $\\tanh'$ factors when $f_t \\approx 1$, but still decays exponentially if $f_t \\approx 0$ persists.",
+        "The direct Jacobian $\\frac{\\partial c_t}{\\partial c_{t-1}} = \\text{diag}(i_t + o_t)$ guarantees unit-norm gradients across arbitrary horizons, and vanishes only when the candidate activation $\\tilde{c}_t$ saturates near $\\pm 1$.",
+        "The additive update eliminates all multiplicative terms from BPTT so $\\frac{\\partial c_t}{\\partial c_{t-1}} = I$ identically, and gradients vanish only when the output gate $o_t$ approaches $1$ across consecutive steps."
+      ],
+      answerIndex: 0,
+      explanation: "In a vanilla `tanh` RNN, $\\frac{\\partial h_t}{\\partial h_{t-k}} = \\prod_{j=1}^{k} \\text{diag}(\\tanh'(z_{t-j+1})) W_{hh}^T$ shrinks exponentially whenever $\\rho(W_{hh}) < 1$ (compounded by $\\tanh' \\le 1$). In an LSTM, the additive cell highway gives a direct partial derivative $\\frac{\\partial c_t}{\\partial c_{t-1}} = \\text{diag}(f_t)$, avoiding repeated $W_{hh}^T$ and $\\tanh'$ multiplication when $f_t \\approx 1$; however, if $f_t \\approx 0$ across consecutive steps, $\\prod f_j$ still shrinks exponentially to intentionally reset forgotten segments. Option B is wrong because the direct cell-to-cell derivative depends on $f_t$, not $i_t + o_t$. Option C is wrong because $f_t \\odot c_{t-1}$ still multiplies by $f_t$ (so the Jacobian is $\\text{diag}(f_t)$, not $I$), and $o_t \\approx 1$ passes rather than blocks gradients.",
       sourceSection: "## 4. Long Short-Term Memory (LSTM) networks"
     },
     {
@@ -208,15 +212,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "10-q13",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
       topic: "One-Hot Input vs nn.Embedding Equivalence & Bottleneck",
       difficulty: "hard",
-      question: "A colleague argues that feeding raw `V=10,000` one-hot vectors directly into `nn.RNN(input_size=10000, hidden_size=128, bias=True)` is mathematically identical to using `nn.Embedding(10000, 128)` followed by an RNN, so removing `nn.Embedding` saves parameters. Critique this claim by analysing: (1) exact parameter counts of both designs, (2) computational/memory cost, and (3) architectural flexibility.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Parameter count critique:** Multiplying a one-hot vector $e_i \\in \\mathbb{R}^{10000}$ by $W_{ih} \\in \\mathbb{R}^{128 \\times 10000}$ selects column $i$, so `W_ih` alone has $10{,}000 \\times 128 = 1{,}280{,}000$ parameters—the exact same count as `nn.Embedding(10000, 128)`! Adding `nn.Embedding(10000, 128)` before `nn.RNN(128, 128)` actually adds `128 * 128 = 16,384` weights in `W_ih`, so the two are NOT identical when $E$ is followed by a separate $W_{ih}$, though `nn.Embedding(10000, E)` with $E < H$ can have *fewer* total parameters than `W_ih(10000, H)`.\n2. **Compute & memory bottleneck:** Materialising `(B, seq_len, 10000)` float tensors wastes huge GPU memory and performs dense matrix multiplications over 99.99% zeros, whereas `nn.Embedding` performs an $O(1)$ row lookup.\n3. **Architectural flexibility:** `nn.Embedding` decouples embedding dimension $E$ from recurrent hidden size $H$, exposes reusable semantic word vectors, and allows loading pre-trained embeddings (e.g., GloVe).",
+      question: "A colleague claims that feeding `V=10,000` one-hot vectors directly into `nn.RNN(input_size=10000, hidden_size=128, bias=True)` is parameter-equivalent to `nn.Embedding(10000, 128)` followed by `nn.RNN(128, 128, bias=True)`, so dropping `nn.Embedding` saves memory and compute. Which evaluation is accurate?",
+      options: [
+        "The claim is valid: removing `nn.Embedding(10000, 128)` eliminates $1{,}280{,}000$ lookup weights while `W_ih` in `nn.RNN(10000, 128)` uses sparse indexing automatically, reducing both parameter count and GPU memory.",
+        "The claim is flawed: `W_ih` alone already holds $1{,}280{,}000$ weights (matching the embedding table), while materialising dense `(B, T, 10000)` one-hot tensors wastes GPU memory and compute on 99.99% zeros.",
+        "The claim is partially right: both architectures have strictly identical total parameter counts down to the last weight, but one-hot inputs cannot be backpropagated because their entries are binary integers."
+      ],
+      answerIndex: 1,
+      explanation: "Multiplying a one-hot vector $e_i \\in \\mathbb{R}^{10000}$ by $W_{ih} \\in \\mathbb{R}^{128 \\times 10000}$ uses $10{,}000 \\times 128 = 1{,}280{,}000$ weights—the exact same size as `nn.Embedding(10000, 128)`—while forcing PyTorch to allocate dense `(B, T, 10000)` float tensors and multiply across 99.99% zeros instead of an $O(1)$ row lookup (and `nn.Embedding` also decouples $E$ from $H$ and supports pre-trained vectors). Option A is wrong because `W_ih` still holds all $1{,}280{,}000$ weights and performs dense matmuls, not sparse indexing. Option C is wrong because adding `nn.Embedding(10000, 128)` before `nn.RNN(128, 128)` adds `128 * 128 = 16,384` weights in `W_ih` (not identical), and float one-hot tensors are trivially differentiable into `W_ih`.",
       sourceSection: "## 2. Text representation"
     },
     {
@@ -289,15 +297,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "10-q18",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "shape_trace",
       topic: "End-to-End Multi-Layer LSTM Language Model Trace",
       difficulty: "hard",
-      question: "Trace the exact tensor shapes at every line given integer token batch `x` of shape `(8, 15)` (`B=8, seq_len=15`):\n```python\nemb  = nn.Embedding(4000, 64)\nlstm = nn.LSTM(input_size=64, hidden_size=192, num_layers=3, batch_first=True)\nfc   = nn.Linear(192, 4000)\n\ne = emb(x)\nh0 = torch.zeros(3, 8, 192)\nc0 = torch.zeros(3, 8, 192)\nlstm_out, (h_n, c_n) = lstm(e, (h0, c0))\nlogits = fc(lstm_out)\nlogits_ce = logits.permute(0, 2, 1)\nnext_token_probs = F.softmax(logits[:, -1, :], dim=-1)\n```\nGive the exact shape of `e`, `lstm_out`, `h_n`, `c_n`, `logits`, `logits_ce`, and `next_token_probs`.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n- `e`: `(8, 15, 64)` — embedding lookup replaces each token ID with a 64-dim vector.\n- `lstm_out`: `(8, 15, 192)` — `batch_first=True` gives `(B, seq_len, H)` from the 3rd (top) layer.\n- `h_n` and `c_n`: `(3, 8, 192)` each — `(num_layers, B, H)` final time-step hidden and cell states.\n- `logits`: `(8, 15, 4000)` — `Linear(192, 4000)` applied across all batch items and time steps.\n- `logits_ce`: `(8, 4000, 15)` — permuted to `(B, V, seq_len)` for `nn.CrossEntropyLoss`.\n- `next_token_probs`: `(8, 4000)` — slicing `[:, -1, :]` extracts the final time step's logits per batch item, and `softmax(dim=-1)` preserves `(8, 4000)`.",
+      question: "Given an integer token batch `x` of shape `(8, 15)` (`B=8, seq_len=15`), what are the exact shapes of `lstm_out`, `h_n`, `logits_ce`, and `next_token_probs`?\n```python\nemb  = nn.Embedding(4000, 64)\nlstm = nn.LSTM(input_size=64, hidden_size=192, num_layers=3, batch_first=True)\nfc   = nn.Linear(192, 4000)\n\ne = emb(x)\nh0 = torch.zeros(3, 8, 192)\nc0 = torch.zeros(3, 8, 192)\nlstm_out, (h_n, c_n) = lstm(e, (h0, c0))\nlogits = fc(lstm_out)\nlogits_ce = logits.permute(0, 2, 1)\nnext_token_probs = F.softmax(logits[:, -1, :], dim=-1)\n```",
+      options: [
+        "`lstm_out`: `(8, 15, 192)`, `h_n`: `(8, 3, 192)`, `logits_ce`: `(8, 4000, 15)`, `next_token_probs`: `(8, 4000)`",
+        "`lstm_out`: `(15, 8, 192)`, `h_n`: `(3, 8, 192)`, `logits_ce`: `(15, 4000, 8)`, `next_token_probs`: `(15, 4000)`",
+        "`lstm_out`: `(8, 15, 192)`, `h_n`: `(3, 8, 192)`, `logits_ce`: `(8, 4000, 15)`, `next_token_probs`: `(8, 4000)`"
+      ],
+      answerIndex: 2,
+      explanation: "`emb(x)` produces `(8, 15, 64)`. With `batch_first=True`, `lstm_out` has shape `(B, seq_len, H) = (8, 15, 192)`, whereas final states `h_n` and `c_n` always stay `(num_layers, B, H) = (3, 8, 192)`. Projecting via `fc` yields `logits` of `(8, 15, 4000)`, `.permute(0, 2, 1)` gives `logits_ce` of `(8, 4000, 15)` for `CrossEntropyLoss`, and slicing `logits[:, -1, :]` + `softmax(dim=-1)` yields `(8, 4000)`. Option A wrongly applies `batch_first=True` to `h_n` (`(8, 3, 192)`). Option B ignores `batch_first=True` on `lstm_out`, swapping `B=8` and `seq_len=15` downstream.",
       sourceSection: "## Pre-packaged implementations"
     },
     {
@@ -353,15 +365,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "10-q22",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "param_count",
       topic: "Full 2-Layer LSTM Language Model Parameter Breakdown",
       difficulty: "hard",
-      question: "Compute the exact total number of trainable parameters in this complete LSTM language model (show each layer's arithmetic; all `bias=True` where applicable, and remember PyTorch's `nn.LSTM` uses both `b_ih` and `b_hh`):\n```python\nemb  = nn.Embedding(2000, 64)\nlstm = nn.LSTM(input_size=64, hidden_size=128, num_layers=2, bias=True)\nfc   = nn.Linear(128, 2000, bias=True)\n```",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **`nn.Embedding(2000, 64)`** (no bias): $2{,}000 \\times 64 = 128{,}000$.\n2. **LSTM Layer 0** ($I=64, H=128$, `bias=True`): $4 \\times 128 \\times (64 + 128 + 2) = 512 \\times 194 = 99{,}328$.\n3. **LSTM Layer 1** ($I=128, H=128$, `bias=True`): $4 \\times 128 \\times (128 + 128 + 2) = 512 \\times 258 = 132{,}096$.\n4. **`nn.Linear(128, 2000, bias=True)`**: $128 \\times 2{,}000 + 2{,}000 = 258{,}000$.\n5. **Total trainable parameters:** $128{,}000 + 99{,}328 + 132{,}096 + 258{,}000 = 617{,}424$.",
+      question: "What is the exact total number of trainable parameters in this 2-layer LSTM language model? (All `bias=True` where applicable; PyTorch's `nn.LSTM` includes both `b_ih` and `b_hh` per layer.)\n```python\nemb  = nn.Embedding(2000, 64)\nlstm = nn.LSTM(input_size=64, hidden_size=128, num_layers=2, bias=True)\nfc   = nn.Linear(128, 2000, bias=True)\n```",
+      options: [
+        "`617,424` (`128,000` + `99,328` + `132,096` + `258,000`)",
+        "`584,656` (`128,000` + `99,328` + `99,328` + `258,000`)",
+        "`616,400` (`128,000` + `98,816` + `131,584` + `258,000`)"
+      ],
+      answerIndex: 0,
+      explanation: "`nn.Embedding(2000, 64)` has $2{,}000 \\times 64 = 128{,}000$ weights (no bias). LSTM Layer 0 ($I=64, H=128$) has $4 \\times 128 \\times (64 + 128 + 2) = 99{,}328$ parameters; LSTM Layer 1 takes Layer 0's hidden state ($I=128, H=128$), giving $4 \\times 128 \\times (128 + 128 + 2) = 132{,}096$. Finally, `nn.Linear(128, 2000, bias=True)` has $128 \\times 2{,}000 + 2{,}000 = 258{,}000$. Summing gives $128{,}000 + 99{,}328 + 132{,}096 + 258{,}000 = 617{,}424$. Option B mistakenly reuses $I=64$ for Layer 1 instead of $I=128$. Option C counts only one bias vector per gate instead of both `b_ih` and `b_hh`, undercounting by $4 \\times 128 = 512$ per layer ($1{,}024$ total).",
       sourceSection: "## Pre-packaged implementations"
     },
     {
@@ -417,15 +433,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "10-q26",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "debug_code",
       topic: "Missing torch.no_grad() in Autoregressive Generation Loop",
       difficulty: "hard",
-      question: "Spot the subtle runtime/memory bug in this autoregressive LSTM text generation function when `max_tokens = 2000`, and explain why it occurs even though `.backward()` is never called:\n```python\ndef generate(model, seed_ids, max_tokens=2000):\n    model.eval()\n    h, c = model.init_hidden(batch_size=1)\n    inp = seed_ids  # shape: (1, 1)\n    generated = []\n    for _ in range(max_tokens):\n        logits, (h, c) = model(inp, (h, c))\n        probs = F.softmax(logits[:, -1, :], dim=-1)\n        next_id = torch.multinomial(probs, num_samples=1)\n        generated.append(next_id.item())\n        inp = next_id\n    return generated\n```\nHow do you fix it?",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Bug:** `model.eval()` only toggles layers like Dropout/BatchNorm—it does **not** disable PyTorch's autograd engine. Because the loop runs without `with torch.no_grad():` (or `@torch.no_grad()`), every iteration builds and retains the full autograd computation graph linking `(h, c)` across all `2000` sequential steps.\n2. **Symptom:** Even though `.backward()` is never called, intermediate gate activations for all `2000` steps remain pinned in memory via `(h, c)`, causing GPU/RAM usage to grow linearly with `max_tokens` (eventually causing OOM) and slowing inference.\n3. **Fix:** Wrap the generation loop in `with torch.no_grad():` (or decorate `generate` with `@torch.no_grad()`).",
+      question: "What subtle runtime issue occurs in this autoregressive LSTM generation function when `max_tokens = 2000`, even though `.backward()` is never called, and how should it be fixed?\n```python\ndef generate(model, seed_ids, max_tokens=2000):\n    model.eval()\n    h, c = model.init_hidden(batch_size=1)\n    inp = seed_ids  # shape: (1, 1)\n    generated = []\n    for _ in range(max_tokens):\n        logits, (h, c) = model(inp, (h, c))\n        probs = F.softmax(logits[:, -1, :], dim=-1)\n        next_id = torch.multinomial(probs, num_samples=1)\n        generated.append(next_id.item())\n        inp = next_id\n    return generated\n```",
+      options: [
+        "`model.eval()` freezes `(h, c)` to zeros after step 1, causing the loop to repeat the first token; fix by calling `model.train()` before entering the loop.",
+        "`model.eval()` does not disable autograd, so `(h, c)` retains a 2000-step computation graph and leaks memory; fix by wrapping the loop in `with torch.no_grad():`.",
+        "`torch.multinomial` requires raw logits rather than probabilities and raises a `RuntimeError` on step 1; fix by removing `F.softmax` and passing `logits[:, -1, :]` directly."
+      ],
+      answerIndex: 1,
+      explanation: "`model.eval()` only switches layer modes such as Dropout and BatchNorm—it does **not** disable PyTorch's autograd engine. Because `(h, c)` is fed back into `model` on every iteration, all `2000` steps of intermediate gate activations remain pinned in the autograd graph, causing GPU/RAM usage to grow linearly until OOM; wrapping the loop in `with torch.no_grad():` prevents graph construction. Option A is wrong because `model.eval()` never freezes hidden states to zero. Option C is wrong because `torch.multinomial` specifically requires non-negative probabilities (so `F.softmax` is necessary, not a bug).",
       sourceSection: "## Pre-packaged implementations"
     }
   ]

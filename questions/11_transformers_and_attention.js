@@ -129,15 +129,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "11-q08",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
       topic: "SAMformer Cross-Channel Attention & RevIN Mechanics",
       difficulty: "hard",
-      question: "Explain how **SAMformer** and **RevIN (Reversible Instance Normalisation)** jointly address multivariate time-series forecasting on `ETTh1` (`D=7` channels, `seq_len=96`, `pred_len=96`): (1) why SAMformer treats channels as tokens and time steps as features (including why `Wv` maps `96 -> 96` while `Wq, Wk` map `96 -> 16`), and (2) why RevIN detaches instance mean/std during `mode='norm'` and inverts the exact transform during `mode='denorm'`.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **SAMformer cross-channel attention:** Input `(B, 7, 96)` treats the `7` variate channels as tokens and `96` time steps as features, yielding a compact `(B, H, 7, 7)` attention map that captures inter-channel dependencies without $O(96^2)$ temporal attention overfitting. `Wq, Wk` compress `96 -> 16` (low-rank similarity bottleneck), whereas `Wv` preserves `96 -> 96` so the attended output retains the full `pred_len=96` temporal horizon per channel.\n2. **RevIN (`mode='norm'`):** Computes per-instance, per-channel mean and std across the time axis (detached via `.detach()` so normalisation statistics act as fixed conditioning constants rather than noisy gradient paths), normalises the input to remove local level/scale non-stationarity, and applies learnable `affine_weight`/`affine_bias` (`2 * 7 = 14` params).\n3. **RevIN (`mode='denorm'`):** Inverts the learnable affine transform and restores the exact saved instance mean and std on the forecast, mapping predictions back into the original non-stationary physical scale.",
+      question: "In **SAMformer** with **RevIN** on `ETTh1` (`D=7` channels, `seq_len=96`, `pred_len=96`), why do `Wq, Wk` project `96 -> 16` while `Wv` maps `96 -> 96`, and why does RevIN detach instance statistics during `mode='norm'`?",
+      options: [
+        "`Wq, Wk` compress `96 -> 16` to restrict attention to the last 16 time steps while `Wv` pads back to `96`, and RevIN detaches statistics so the `14` affine parameters remain frozen during training.",
+        "`Wq, Wk` form a low-rank bottleneck for the `(7, 7)` cross-channel similarity map while `Wv` preserves the full `96`-step horizon, and RevIN detaches mean/std so instance stats act as fixed conditioning constants.",
+        "`Wq, Wk` project `96 -> 16` to match `num_heads=16` temporal tokens while `Wv` maps `96 -> 96` for residual broadcasting, and RevIN detaches mean/std because `torch.std` is non-differentiable in PyTorch."
+      ],
+      answerIndex: 1,
+      explanation: "SAMformer treats the `7` variate channels as tokens and `96` time steps as features, producing a compact `(7, 7)` cross-channel attention map that avoids $O(96^2)$ temporal overfitting. `Wq, Wk` compress `96 -> 16` as a low-rank similarity bottleneck, while `Wv` keeps `96 -> 96` so the attended output retains the full `pred_len=96` horizon per channel. During `mode='norm'`, RevIN detaches per-instance mean and std so they serve as fixed conditioning constants (inverted later in `mode='denorm'`) rather than noisy gradient paths. Option A is wrong because `Wq, Wk` learn linear projections over all `96` steps (not slicing the last 16) and RevIN's `14` affine parameters remain trainable. Option C is wrong because SAMformer attends over `7` channels (not 16 temporal tokens) and `torch.std` is differentiable.",
       sourceSection: "## 3. Build and train a forecasting transformer"
     },
     {
@@ -210,15 +214,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "11-q13",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
       topic: "Missing Causal Mask in Transformer Decoder Diagnosis",
       difficulty: "hard",
-      question: "A student trains an encoder-decoder Transformer for machine translation but accidentally passes `tgt_mask=None` to the decoder. Training cross-entropy drops from `8.4` to `0.02` within one epoch, yet autoregressive test translations collapse into repetitive gibberish. Diagnose: (1) the exact training-time shortcut enabled by `tgt_mask=None`, and (2) why this causes catastrophic failure at inference time.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Training-time shortcut (future token leakage):** The decoder receives the right-shifted target sequence `[<SOS>, y_1, y_2, ..., y_{T-1}]` and must predict `[y_1, y_2, ..., y_T]`. Without the upper-triangular `-inf` causal mask, position $t$ (seeing `y_t`) can attend directly to position $t+1$ (which already contains `y_{t+1}`, the exact label it is supposed to predict!). The decoder trivially learns to copy token $t+1$ via self-attention, driving training loss near `0` while ignoring the encoder.\n2. **Inference-time collapse:** During autoregressive generation, future target tokens do not exist yet—only `<SOS>` and previously generated tokens are fed in. Because the decoder never learned to translate from encoder cross-attention or model causal context, it fails completely.",
+      question: "A student trains an encoder-decoder Transformer for translation but accidentally passes `tgt_mask=None` to the decoder. Training cross-entropy plunges from `8.4` to `0.02` in one epoch, yet autoregressive test translations collapse into gibberish. What caused this failure?",
+      options: [
+        "Without `tgt_mask`, cross-attention attends to encoder `<PAD>` tokens during training, overfitting padding positions and causing vanishing gradients on real target tokens at test time.",
+        "Without `tgt_mask`, decoder self-attention zeros out all off-diagonal entries, forcing the decoder to memorise positional encodings without conditioning on any previous target tokens.",
+        "Without `tgt_mask`, position $t$ attends directly to future position $t+1$ (its own label) and learns a trivial copy shortcut, failing at inference when future tokens are absent."
+      ],
+      answerIndex: 2,
+      explanation: "Under teacher forcing, the decoder receives `[<SOS>, y_1, ..., y_{T-1}]` and predicts `[y_1, ..., y_T]`. Without an upper-triangular `-inf` causal `tgt_mask`, position $t$ can attend directly to position $t+1$—which already holds its exact target label `y_{t+1}`—driving training loss near `0` via a trivial copy shortcut while ignoring the encoder. At autoregressive inference time, future tokens do not exist yet, so the decoder collapses. Option A confuses causal `tgt_mask` with `memory_key_padding_mask`. Option B is inverted: removing the mask allows full bidirectional attention rather than zeroing out off-diagonal entries.",
       sourceSection: "## 1. What is a transformer?"
     },
     {
@@ -291,15 +299,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "11-q18",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "shape_trace",
       topic: "Encoder-Decoder Cross-Attention Asymmetric Shape Trace",
       difficulty: "hard",
-      question: "In an Encoder-Decoder Transformer with `B=16`, `d_model=512`, `num_heads=8` (`d_k=64`), the encoder outputs `memory` of shape `(16, 50, 512)` (`L_src=50`) and the decoder hidden states `dec` have shape `(16, 20, 512)` (`L_tgt=20`). Trace the exact tensor shape at each step of Cross-Attention:\n1. `Q = W_Q(dec)` and `K = W_K(memory), V = W_V(memory)` after splitting into `8` heads `(B, H, L, d_k)`.\n2. `scores = Q @ K.transpose(-2, -1)`.\n3. `ctx = F.softmax(scores / math.sqrt(64), dim=-1) @ V`.\n4. `out = W_O(ctx.transpose(1, 2).contiguous().view(16, 20, 512))`.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. `Q` (from decoder): `(16, 8, 20, 64)`; `K` and `V` (from encoder): `(16, 8, 50, 64)` each.\n2. `scores = Q @ K^T`: `(16, 8, 20, 64) @ (16, 8, 64, 50)` $\\to$ `(16, 8, 20, 50)` — each of the `20` decoder positions attends over all `50` encoder positions.\n3. `ctx = attn @ V`: `(16, 8, 20, 50) @ (16, 8, 50, 64)` $\\to$ `(16, 8, 20, 64)`.\n4. After `.transpose(1, 2)` `(16, 20, 8, 64)`, `.contiguous().view(16, 20, 512)`, and `W_O: Linear(512, 512)`: `(16, 20, 512)` (matches the decoder's sequence length `20`).",
+      question: "In an Encoder-Decoder Transformer (`B=16`, `d_model=512`, `num_heads=8`, `d_k=64`), encoder `memory` has shape `(16, 50, 512)` and decoder states `dec` have shape `(16, 20, 512)`. During Cross-Attention (`Q` from `dec`; `K, V` from `memory`), what are the exact shapes of `Q`, `scores = Q @ K.transpose(-2, -1)`, `ctx = attn @ V`, and the final projected output `out`?",
+      options: [
+        "`Q`: `(16, 8, 20, 64)`, `scores`: `(16, 8, 20, 50)`, `ctx`: `(16, 8, 20, 64)`, `out`: `(16, 20, 512)`",
+        "`Q`: `(16, 8, 50, 64)`, `scores`: `(16, 8, 50, 20)`, `ctx`: `(16, 8, 50, 64)`, `out`: `(16, 50, 512)`",
+        "`Q`: `(16, 8, 20, 64)`, `scores`: `(16, 8, 20, 50)`, `ctx`: `(16, 8, 50, 64)`, `out`: `(16, 50, 512)`"
+      ],
+      answerIndex: 0,
+      explanation: "Because `Q` comes from `dec` (`L_tgt=20`) and `K, V` come from `memory` (`L_src=50`), splitting into `8` heads gives `Q: (16, 8, 20, 64)` and `K, V: (16, 8, 50, 64)`. Then `scores = Q @ K^T` is `(16, 8, 20, 64) @ (16, 8, 64, 50) -> (16, 8, 20, 50)`, `ctx = attn @ V` is `(16, 8, 20, 50) @ (16, 8, 50, 64) -> (16, 8, 20, 64)`, and merging heads + `W_O` yields `(16, 20, 512)`. Option B swaps `Q` and `K/V` (producing source length `50` instead of target length `20`). Option C miscomputes `(20, 50) @ (50, 64)` as `(50, 64)` instead of `(20, 64)`.",
       sourceSection: "## 1. What is a transformer?"
     },
     {
@@ -355,15 +367,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "11-q22",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "param_count",
       topic: "Full TransformerEncoderLayer Parameter Breakdown",
       difficulty: "hard",
-      question: "Calculate the exact number of trainable parameters in one `TransformerEncoderLayer` with `D=96`, `H=8`, `mlp_ratio=2` (`FFN: 96 -> 192 -> 96`, all `Linear` layers with `bias=True`, two `LayerNorm(96, elementwise_affine=True)` layers, `Dropout(0.1)`, and `GELU`), and state how `num_heads=8` vs `num_heads=4` affects this total.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Two `LayerNorm(96)` layers:** $2 \\times (2 \\times 96) = 384$.\n2. **Multi-Head Attention (`Wq, Wk, Wv, Wo`, `96 -> 96`, `bias=True`):** $4 \\times (96 \\times 96 + 96) = 4 \\times 9{,}312 = 37{,}248$.\n3. **FFN (`96 -> 192 -> 96`, `bias=True`):**\n   - `Linear(96, 192)`: $96 \\times 192 + 192 = 18{,}624$.\n   - `Linear(192, 96)`: $192 \\times 96 + 96 = 18{,}528$.\n   - FFN subtotal $= 37{,}152$.\n4. **`Dropout` and `GELU`:** `0` parameters.\n5. **Total:** $384 + 37{,}248 + 37{,}152 = 74{,}784$.\n6. **Effect of `num_heads`:** Changing `num_heads` from `8` to `4` changes `head_dim` from `12` to `24` but leaves the parameter count **unchanged (`74,784`)**, because $H \\times d_k = D = 96$ stays fixed.",
+      question: "How many trainable parameters are in one `TransformerEncoderLayer` with `D=96`, `H=8`, `mlp_ratio=2` (`FFN: 96 -> 192 -> 96`, all `Linear` layers with `bias=True`, two `LayerNorm(96, elementwise_affine=True)` layers, `Dropout(0.1)`, and `GELU`), and how does changing `H` from `8` to `4` affect this total?",
+      options: [
+        "`65,472` parameters; halving `H` from `8` to `4` halves the attention parameter count because fewer head projection matrices are instantiated.",
+        "`74,400` parameters; changing `H` from `8` to `4` leaves the total unchanged because `H * d_k = 96` remains constant across both configurations.",
+        "`74,784` parameters; changing `H` from `8` to `4` leaves the total unchanged because `H * d_k = 96` remains constant across both configurations."
+      ],
+      answerIndex: 2,
+      explanation: "Two `LayerNorm(96)` layers contribute $2 \\times (2 \\times 96) = 384$ parameters; MHA (`Wq, Wk, Wv, Wo`, each `96 -> 96` with bias) contributes $4 \\times (96 \\times 96 + 96) = 37{,}248$; the FFN contributes $(96 \\times 192 + 192) + (192 \\times 96 + 96) = 18{,}624 + 18{,}528 = 37{,}152$; `Dropout` and `GELU` have `0`. Total $= 384 + 37{,}248 + 37{,}152 = 74{,}784$, and changing `H` from `8` to `4` only changes `d_k` from `12` to `24` while keeping $H \\times d_k = 96$ constant. Option A omits `Wo` ($9{,}312$ params) and falsely assumes MHA parameters scale with `H`. Option B omits the `384` parameters from the two `LayerNorm` layers.",
       sourceSection: "## 3. Build and train a compact transformer"
     },
     {
@@ -419,15 +435,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "11-q26",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "debug_code",
       topic: "Missing .transpose(1, 2) Before RevIN in SAMformer",
       difficulty: "hard",
-      question: "In `SAMformer`, `x` enters with shape `(B, 7, 96)` (`7` channels, `96` time steps), and `self.revin = RevIN(num_features=7, affine=True)` expects `(B, seq_len, num_features)` so it computes mean/std along `dim=1` and multiplies the last axis by `affine_weight` of shape `(7,)`.\nSpot the bug in:\n```python\ndef forward(self, x):\n    x_norm = self.revin(x, mode='norm')\n    ...\n```\nExplain: (1) the exact runtime error this raises, (2) why changing `RevIN(num_features=96)` to silence the crash would still be conceptually wrong, and (3) the exact 1-line fix.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Runtime error:** Passing `(B, 7, 96)` into `RevIN(num_features=7)` raises a broadcasting `RuntimeError` when multiplying `(B, 7, 96)` by `affine_weight` of shape `(7,)` along the last dimension (`96 != 7`).\n2. **Conceptual mistake if `num_features=96`:** Normalising along `dim=1` of `(B, 7, 96)` computes mean and std *across the 7 heterogeneous physical channels* at each time step instead of normalising each channel across its `96` time steps—failing to remove per-channel temporal non-stationarity and mixing incompatible physical units.\n3. **Fix:** Transpose to `(B, 96, 7)` for `RevIN`, then transpose back to `(B, 7, 96)`:\n```python\nx_norm = self.revin(x.transpose(1, 2), mode='norm').transpose(1, 2)\n```",
+      question: "In `SAMformer`, `x` has shape `(B, 7, 96)` (`7` channels, `96` time steps), and `self.revin = RevIN(num_features=7, affine=True)` expects `(B, seq_len, num_features)` so it normalises over `dim=1` and scales the last axis by `affine_weight` of shape `(7,)`.\n```python\ndef forward(self, x):\n    x_norm = self.revin(x, mode='norm')\n    ...\n```\nWhat happens at runtime, and why is changing `RevIN(num_features=96)` NOT a valid fix?",
+      options: [
+        "It silently produces valid normalised channels, but `RevIN(num_features=96)` would raise a shape mismatch in the downstream `(7, 7)` cross-channel attention layer; fix by calling `x.reshape(B, 96, 7)`.",
+        "It raises a broadcasting `RuntimeError` (`96 != 7`), and `num_features=96` would wrongly normalise across heterogeneous channels instead of time; fix via `self.revin(x.transpose(1, 2), mode='norm').transpose(1, 2)`.",
+        "It raises a broadcasting `RuntimeError` (`96 != 7`), and `num_features=96` would fail because `RevIN` requires `num_features` to be a power of 2; fix by padding the temporal axis from `96` to `128`."
+      ],
+      answerIndex: 1,
+      explanation: "Passing `(B, 7, 96)` into `RevIN(num_features=7)` triggers a broadcasting `RuntimeError` when multiplying the last dimension (`96`) by `affine_weight` of shape `(7,)`. Setting `num_features=96` silences the crash but computes mean/std along `dim=1` *across the 7 heterogeneous physical channels* instead of per-channel over the `96` time steps; the correct fix is `self.revin(x.transpose(1, 2), mode='norm').transpose(1, 2)`. Option A is wrong because it crashes immediately (and `reshape` scrambles channel/time alignment rather than transposing). Option C is wrong because `RevIN` has no power-of-2 restriction.",
       sourceSection: "## 3. Build and train a forecasting transformer"
     }
   ]

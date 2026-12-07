@@ -128,15 +128,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "09-q08",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
       topic: "Residual Connections in DDPM U-Net",
       difficulty: "hard",
-      question: "In the fine-tuned DDPM U-Net, internal residual connections are added to both `EncBlock` (`h += self.res(x)`) and `DecBlock` (`return h + x`). Explain (1) why these internal residual connections help deep U-Net training, and (2) why `EncBlock` requires a `1 x 1` convolution (`self.res = nn.Conv2d(in_c, out_c, 1)`) whereas `DecBlock` needs **no** `1 x 1` convolution.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading rubric:**\n1. **Why residual connections help:** They create direct identity/shortcut gradient paths across the two `ConvBlock`s inside each stage, mitigating vanishing gradients, speeding up convergence, and letting each block learn residual refinements.\n2. **Why `EncBlock` needs `Conv2d(in_c, out_c, 1)`:** In `EncBlock`, input `x` has `in_c` channels (e.g., `64`) while `h` after `conv_block1` and `conv_block2` has `out_c` channels (e.g., `128`). A `1x1` conv projects `x` from `in_c` to `out_c` (preserving `H x W`) so `h += self.res(x)` matches shapes.\n3. **Why `DecBlock` needs NO `1x1` conv:** In `DecBlock`, `x = self.up(x)` (`ConvTranspose2d(in_c, out_c, 2, 2)`) already produces `(B, out_c, 2H, 2W)`, which matches `h`'s exact shape `(B, out_c, 2H, 2W)` after `conv_block2`, so `h + x` adds directly with zero extra parameters.",
+      question: "In the fine-tuned DDPM U-Net, internal residual connections are added to both `EncBlock` (`h += self.res(x)`) and `DecBlock` (`return h + x`). Why does `EncBlock` require a `1 x 1` convolution (`self.res = nn.Conv2d(in_c, out_c, 1)`) whereas `DecBlock` needs **no** `1 x 1` convolution?",
+      options: [
+        "In `EncBlock`, `x` has `in_c` channels while `h` has `out_c` (requiring `1x1` projection), whereas in `DecBlock`, `self.up(x)` already maps `in_c -> out_c` so `h + x` matches.",
+        "In `EncBlock`, `MaxPool2d(2)` halves `h`'s spatial dimensions before the residual add, whereas in `DecBlock`, `ConvTranspose2d` keeps `in_c` channels unchanged across the skip.",
+        "In `EncBlock`, `GroupNorm(8, out_c)` permutes channel groups between `conv_block1` and `conv_block2`, whereas in `DecBlock`, concatenating skip `s` aligns channels to `in_c`."
+      ],
+      answerIndex: 0,
+      explanation: "In `EncBlock`, input `x` has `in_c` channels while `h` after `conv_block2` has `out_c` channels (at the same `H x W` before `MaxPool2d`), so `Conv2d(in_c, out_c, 1)` aligns channel counts for `h += self.res(x)`. In `DecBlock`, `x = self.up(x)` (`ConvTranspose2d(in_c, out_c, 2, 2)`) already outputs `(B, out_c, 2H, 2W)`, matching `h` directly with zero extra parameters. Option B is false (`h += self.res(x)` occurs before `MaxPool2d` and `ConvTranspose2d` maps `in_c -> out_c`), and Option C is false (`GroupNorm` preserves channel ordering).",
       sourceSection: "## 2. Fine-tuning our model"
     },
     {
@@ -209,15 +213,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "09-q13",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
       topic: "Diagnosing Reverse Sampling Failures",
       difficulty: "hard",
-      question: "A student trains a DDPM U-Net on MNIST (`T = 1000`) and observes two failures during reverse sampling:\n- **Run A:** Crashes with `CUDA out of memory` around step ~40 of the `for t in reversed(range(0, T))` loop.\n- **Run B:** Completes all 1,000 steps without crashing and produces recognisable digits, **except** every finished image is covered in grainy salt-and-pepper noise.\n\nDiagnose the exact root cause in **Run A** and **Run B**.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading rubric:**\n1. **Run A (OOM around step ~40):** Missing `with torch.no_grad():` around the sampling loop. Because each step feeds `x` into the next `model(x, t_batch)`, PyTorch constructs a massive autograd graph spanning all sequential U-Net evaluations and retains every intermediate activation in GPU memory until OOM.\n2. **Run B (grainy final images):** Forgetting to set `z = 0` on the final step `t == 0` (i.e., adding `+ sigma_t * torch.randn_like(x)` even at `t = 0`), which injects fresh random Gaussian noise directly onto the finished denoised image.",
+      question: "During DDPM reverse sampling (`T = 1000`), **Run A** crashes with `CUDA out of memory` around step ~40, whereas **Run B** completes all 1,000 steps and generates recognisable digits covered in grainy noise. What are the exact root causes of Run A and Run B?",
+      options: [
+        "Run A used `GroupNorm` instead of `BatchNorm2d` (accumulating per-step running stats); Run B used a linear variance schedule with `beta_0` set too large.",
+        "Run A omitted `torch.no_grad()` (chaining a 1,000-step autograd graph in GPU memory); Run B forgot to set `z = 0` at `t == 0` (noising the final image).",
+        "Run A omitted `torch.clamp(x, -1, 1)` (causing unbounded activation growth until OOM); Run B called `model.eval()` inside the loop (disabling `SiLU` denoising)."
+      ],
+      answerIndex: 1,
+      explanation: "Without `with torch.no_grad():`, feeding `x` repeatedly into `model(x, t_batch)` builds a massive autograd graph spanning all sequential U-Net evaluations and retains every intermediate activation until GPU OOM (Run A). Forgetting to set `z = 0` at `t == 0` adds `+ sigma_0 * z` directly onto the finished denoised image, leaving grainy noise (Run B). Option A is false (`GroupNorm` has no running stats), and Option C is false (missing `clamp` does not cause OOM and `model.eval()` does not disable `SiLU`).",
       sourceSection: "## 2. *What* are diffusion models? & ### **Reverse diffusion**"
     },
     {
@@ -290,15 +298,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "09-q18",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "shape_trace",
       topic: "28x28 U-Net Skip Mismatch Trace",
       difficulty: "hard",
-      question: "Suppose someone omits `transforms.Resize((32, 32))` and passes raw `28 x 28` MNIST images of shape `(16, 1, 28, 28)` into the 4-stage DDPM `Unet` (`e1..e4` each ending in `MaxPool2d(2, 2)`, bottleneck, then `d1..d4` each starting with `ConvTranspose2d(..., kernel_size=2, stride=2, padding=0)`). Trace the exact spatial dimensions `(H, W)` of skips `s1..s4`, the bottleneck, and `d1` to show **where and why** `torch.cat` crashes.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading rubric:**\n1. **Encoder spatial sizes:**\n   - `e1`: `s1` is `28 x 28`, pooled `x` is `14 x 14`.\n   - `e2`: `s2` is `14 x 14`, pooled `x` is `7 x 7`.\n   - `e3`: `s3` is `7 x 7`, pooled `x` is $\\lfloor 7/2 \\rfloor = 3 \\times 3$.\n   - `e4`: `s4` is `3 x 3`, pooled `x` is $\\lfloor 3/2 \\rfloor = 1 \\times 1$.\n2. **Bottleneck:** `b1, b2` preserve `1 x 1`.\n3. **Crash in `d1`:** `d1.up` (`ConvTranspose2d(k=2, s=2, p=0)`) maps `1 x 1` to $(1 - 1)\\cdot 2 + 2 = 2 \\times 2$. Immediately afterward, `torch.cat([x, s4], axis=1)` tries to concatenate `x` (`2 x 2`) with `s4` (`3 x 3`), raising a `RuntimeError` because spatial sizes `2 != 3` do not match.",
+      question: "Suppose `transforms.Resize((32, 32))` is omitted and raw `28 x 28` MNIST images of shape `(16, 1, 28, 28)` are passed into the 4-stage DDPM `Unet` (`e1..e4` each ending in `MaxPool2d(2, 2)`, bottleneck, then `d1..d4` each starting with `ConvTranspose2d(..., kernel_size=2, stride=2, padding=0)`). Where and why does the forward pass crash?",
+      options: [
+        "In `e4`, where `MaxPool2d(2, 2)` receives a `1 x 1` feature map and raises a `RuntimeError` because the `2 x 2` kernel exceeds the input dimensions.",
+        "In `d2`, where `d2.up` upsamples `3 x 3` to `6 x 6` and raises a `RuntimeError` in `torch.cat` against encoder skip `s3` of spatial size `7 x 7`.",
+        "In `d1`, where `d1.up` upsamples the `1 x 1` bottleneck to `2 x 2` and raises a `RuntimeError` in `torch.cat` against encoder skip `s4` (`3 x 3`)."
+      ],
+      answerIndex: 2,
+      explanation: "Encoder spatial sizes trace: `s1 = 28x28` (pool `14x14`), `s2 = 14x14` (pool `7x7`), `s3 = 7x7` (pool `floor(7/2) = 3x3`), `s4 = 3x3` (pool `floor(3/2) = 1x1`). The bottleneck preserves `1x1`. In `d1`, `ConvTranspose2d(k=2, s=2, p=0)` maps `1x1` to $(1 - 1)\\cdot 2 + 2 = 2 \\times 2$, immediately crashing `torch.cat([x, s4], axis=1)` because `2 != 3`. Option A miscounts the spatial size entering `e4` (`3x3`, not `1x1`), and Option B skips the earlier crash in `d1`.",
       sourceSection: "## 1.1. Dataset preparation & ## 1.4. Building the Diffusion model"
     },
     {
@@ -354,15 +366,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "09-q22",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "param_count",
       topic: "GroupNorm vs BatchNorm & Bias-Free ConvBlock",
       difficulty: "hard",
-      question: "Answer both parts with step-by-step arithmetic (defaults: `bias=True` unless set to `False`, `affine=True` for norm layers):\n1. Does replacing `nn.BatchNorm2d(64)` with `nn.GroupNorm(8, 64)` change the number of trainable parameters? State the exact count for each.\n2. Calculate the exact trainable parameters in `ConvBlock(in_c=64, out_c=64, embed_dim=128)` when `self.conv = nn.Conv2d(64, 64, kernel_size=3, padding=1, bias=False)` is paired with `self.dense = nn.Linear(128, 64)`, `self.gn = nn.GroupNorm(8, 64)`, and `self.act = nn.SiLU()`.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading rubric:**\n1. **No change in trainable parameters:** Both `BatchNorm2d(64)` and `GroupNorm(8, 64)` learn one scale ($\\gamma$) and one shift ($\\beta$) per channel: $2 \\times 64 = 128$ trainable parameters each (independent of `num_groups`).\n2. **`ConvBlock(64, 64, 128)` with `conv` `bias=False`:**\n   - `Conv2d(64, 64, k=3, bias=False)`: $64 \\times 64 \\times 3 \\times 3 = 36,864$ (no bias).\n   - `Linear(128, 64, bias=True)`: $128 \\times 64 + 64 = 8,192 + 64 = 8,256$.\n   - `GroupNorm(8, 64, affine=True)`: $2 \\times 64 = 128$.\n   - `SiLU()`: `0`.\n   - **Total:** $36,864 + 8,256 + 128 = 45,248$ trainable parameters.",
+      question: "In `ConvBlock(in_c=64, out_c=64, embed_dim=128)` below (defaults: `bias=True` unless set to `False`, `affine=True` for norm layers), how many trainable parameters does the block contain, and how does replacing `BatchNorm2d(64)` with `GroupNorm(8, 64)` change that total?\n```python\nself.conv = nn.Conv2d(64, 64, kernel_size=3, padding=1, bias=False)\nself.dense = nn.Linear(128, 64)\nself.gn = nn.GroupNorm(8, 64)\nself.act = nn.SiLU()\n```",
+      options: [
+        "`45,248` trainable parameters; no change (`128` params for both `GroupNorm(8, 64)` and `BatchNorm2d(64)`).",
+        "`45,312` trainable parameters; no change (`128` params for both `GroupNorm(8, 64)` and `BatchNorm2d(64)`).",
+        "`45,136` trainable parameters; `GroupNorm(8, 64)` saves `112` params by learning only `2 x 8 = 16` params."
+      ],
+      answerIndex: 0,
+      explanation: "- `Conv2d(64, 64, k=3, bias=False)`: $64 \\times 64 \\times 3 \\times 3 = 36,864$ (no bias).\n- `Linear(128, 64, bias=True)`: $128 \\times 64 + 64 = 8,256$.\n- `GroupNorm(8, 64, affine=True)`: $2 \\times 64 = 128$ (one scale $\\gamma$ and shift $\\beta$ per channel, identical to `BatchNorm2d(64)`).\n- `SiLU()`: `0`.\nTotal $= 36,864 + 8,256 + 128 = 45,248$. Option B misses `bias=False` on `self.conv` (`+64`), and Option C mistakenly uses $2 \\times 8 = 16$ params for `GroupNorm` (`-112`).",
       sourceSection: "## 2.1. Updated diffusion model"
     },
     {
@@ -418,15 +434,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "09-q26",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "debug_code",
       topic: "Fixing Reverse Sampling Loop Bugs",
       difficulty: "medium",
-      question: "Identify **both bugs** in the DDPM reverse sampling snippet below and write the corrected loop:\n```python\nx = torch.randn(16, 1, 32, 32, device=device)\nfor t in reversed(range(0, T)):\n    z = torch.randn_like(x)\n    t_batch = torch.tensor(t, device=device).expand(x.shape[0])\n    x = reverse_diffusion(x, t_batch, model(x, t_batch), z)\n    x = torch.clamp(x, -1, 1)\n```",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading rubric:**\n1. **Bug 1 (Missing `model.eval()` and `with torch.no_grad():`):** Tracking autograd over `T = 1000` sequential U-Net passes builds a 1,000-step computation graph and causes GPU OOM (and `model.eval()` is required if `BatchNorm2d` or `Dropout` is present).\n2. **Bug 2 (Unconditional noise at `t == 0`):** `z = torch.randn_like(x)` adds noise even at the final step `t == 0`, leaving grainy noise on the generated images. It must be `z = torch.randn_like(x) if t > 0 else 0`.\n3. **Corrected snippet:**\n```python\nmodel.eval()\nx = torch.randn(16, 1, 32, 32, device=device)\nwith torch.no_grad():\n    for t in reversed(range(0, T)):\n        z = torch.randn_like(x) if t > 0 else 0\n        t_batch = torch.tensor(t, device=device).expand(x.shape[0])\n        x = reverse_diffusion(x, t_batch, model(x, t_batch), z)\n        x = torch.clamp(x, -1, 1)\n```",
+      question: "Which option accurately identifies **both** bugs in the DDPM reverse sampling snippet below?\n```python\nx = torch.randn(16, 1, 32, 32, device=device)\nfor t in reversed(range(0, T)):\n    z = torch.randn_like(x)\n    t_batch = torch.tensor(t, device=device).expand(x.shape[0])\n    x = reverse_diffusion(x, t_batch, model(x, t_batch), z)\n    x = torch.clamp(x, -1, 1)\n```",
+      options: [
+        "`reversed(range(0, T))` steps in the wrong direction (`T-1 -> 0`), and `t_batch.expand(...)` fails because `expand` cannot broadcast a 0D scalar tensor.",
+        "Missing `model.eval()` / `with torch.no_grad():` (causing a 1,000-step autograd OOM), and `z` adds noise at `t == 0` instead of `z = torch.randn_like(x) if t > 0 else 0`.",
+        "`torch.clamp(x, -1, 1)` destroys Gaussian noise statistics before `t == 0`, and `x` should be initialised with `torch.zeros(...)` instead of `torch.randn(...)`."
+      ],
+      answerIndex: 1,
+      explanation: "Tracking autograd over `T = 1000` sequential U-Net passes builds a 1,000-step computation graph and triggers GPU OOM (and `model.eval()` is needed for `BatchNorm2d`/`Dropout`); meanwhile, `z = torch.randn_like(x)` injects fresh Gaussian noise at the final step `t == 0` instead of setting `z = 0`. Option A is false (`T-1 -> 0` is the right reverse order and `.expand(B)` works on a 0D tensor), and Option C is false (reverse diffusion starts from `torch.randn` and clamping is standard).",
       sourceSection: "### **Reverse diffusion**"
     }
   ]

@@ -127,15 +127,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "12-q08",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
       topic: "Super Mario Bros Preprocessing Wrapper Design",
       difficulty: "medium",
-      question: "Explain the exact role of each environment wrapper in the Super Mario Bros DDQN pipeline and what would degrade if it were removed:\n1. `JoypadSpace` (`action_dim=2`)\n2. `SkipFrame(4)`\n3. `GrayScaleObservation`\n4. `ResizeObservation(84)` (with `/255` scaling)\n5. `FrameStack(4)`",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **`JoypadSpace` (`action_dim=2`):** Restricts NES controls to 2 actions (walk right, jump right), drastically shrinking the exploration space and Q-head output dimension.\n2. **`SkipFrame(4)`:** Repeats the selected action for 4 consecutive frames and sums intermediate rewards; removing it slows training 4× on nearly identical adjacent frames.\n3. **`GrayScaleObservation`:** Converts RGB `(240, 256, 3)` to `(1, 240, 256)`, cutting input dimensionality 3× since colour is redundant for obstacle geometry.\n4. **`ResizeObservation(84)` + `/255`:** Downsamples to `(84, 84)` and scales pixels to `[0, 1]`, reducing CNN compute/memory and keeping input magnitudes well-conditioned.\n5. **`FrameStack(4)`:** Stacks 4 consecutive skipped frames into `(4, 84, 84)` so the CNN can infer velocity and direction, restoring approximate Markovianity.",
+      question: "In the Super Mario Bros DDQN preprocessing pipeline (`JoypadSpace`, `SkipFrame(4)`, `GrayScaleObservation`, `ResizeObservation(84)`, `FrameStack(4)`), which wrapper specifically restores approximate Markovianity by allowing the CNN to infer velocity and motion direction?",
+      options: [
+        "`FrameStack(4)`, because stacking 4 consecutive skipped frames into `(4, 84, 84)` exposes temporal motion cues absent from any single static frame.",
+        "`SkipFrame(4)`, because repeating the chosen action for 4 consecutive frames automatically encodes Mario's horizontal and vertical velocity into the summed scalar reward.",
+        "`ResizeObservation(84)` with `/255` scaling, because downsampling to `(84, 84)` blends adjacent pixels into motion-blur trails that reveal the direction of moving enemies."
+      ],
+      answerIndex: 0,
+      explanation: "A single static game frame cannot distinguish whether Mario or an enemy is rising, falling, or moving left vs. right; `FrameStack(4)` concatenates 4 consecutive skipped frames along the channel axis into `(4, 84, 84)` so the CNN can infer velocity and direction, restoring approximate Markovianity. Option B is wrong because `SkipFrame(4)` merely repeats an action for 4 frames and sums rewards to speed up training, without encoding velocity into a single observation. Option C is wrong because `ResizeObservation(84)` spatially downsamples each frame independently without creating temporal motion-blur trails.",
       sourceSection: "## Implementing a Deep RL algorithm"
     },
     {
@@ -208,15 +212,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "12-q13",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
       topic: "Online DQN Without Experience Replay: Failure Analysis",
       difficulty: "hard",
-      question: "Diagnose what breaks if you remove the Experience Replay buffer from Mario DDQN and instead perform a gradient update on each consecutive transition `(s_t, a_t, r_t, s_{t+1}, done)` online as Mario plays. Explain **three distinct theoretical failure mechanisms**.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric (any 3 of the following):**\n1. **Strong temporal correlation (non-i.i.d. updates):** Consecutive frames are nearly identical, violating SGD's i.i.d. assumption and producing strongly biased, high-variance gradient steps.\n2. **Catastrophic forgetting / overwriting:** Updating repeatedly on the current obstacle or corridor overwrites Q-function weights needed for earlier or different parts of the level.\n3. **Policy-data feedback oscillation:** Small weight updates shift the greedy policy, immediately changing the next visited states and amplifying oscillations or trapping the agent in poor local loops.\n4. **Severe sample inefficiency:** Each transition is used once and immediately discarded, wasting rare high-reward or critical failure experiences.",
+      question: "If you remove the Experience Replay buffer from Mario DDQN and instead perform a gradient update on every consecutive transition `(s_t, a_t, r_t, s_{t+1}, done)` online as Mario plays, which combination of failure mechanisms occurs?",
+      options: [
+        "The Bellman target becomes identically zero because `done` is rarely `True`, and the target network weights diverge because `load_state_dict` cannot run without a deque.",
+        "Consecutive frames violate SGD's i.i.d. assumption (causing correlated, biased updates), recent corridors overwrite earlier Q-values, and policy-data feedback loops destabilise training.",
+        "Online updates force the DDQN to become strictly on-policy, which guarantees monotonic convergence to the optimal Q-function at the cost of higher GPU memory usage from storing gradients."
+      ],
+      answerIndex: 1,
+      explanation: "Without Experience Replay, consecutive game frames are strongly temporally correlated (violating SGD's i.i.d. assumption), repeated updates on the current corridor cause catastrophic forgetting of earlier level regions, small Q-weight shifts alter the greedy policy and future visited states in a destabilising feedback loop, and each transition is used only once (severe sample inefficiency). Option A is wrong because `done=False` keeps the bootstrapped $\\gamma Q$ term active (not zero) and `load_state_dict` is independent of the replay buffer. Option C is wrong because nonlinear Q-learning with online correlated updates diverges or oscillates rather than converging monotonically.",
       sourceSection: "## Implementing a Deep RL algorithm"
     },
     {
@@ -289,15 +297,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "12-q18",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "shape_trace",
       topic: "Full Single-State Inference Shape Trace in act()",
       difficulty: "medium",
-      question: "Inside `Mario.act(state)`, a single stacked observation `state` has shape `(4, 84, 84)`. Trace the exact tensor shape (or Python return type) at every line (all convs use `padding=0, dilation=1`):\n```python\nstate = state.unsqueeze(0)\nx1 = conv1(state)          # Conv2d(4, 32, k=8, s=4)\nx2 = conv2(F.relu(x1))     # Conv2d(32, 64, k=4, s=2)\nx3 = conv3(F.relu(x2))     # Conv2d(64, 64, k=3, s=1)\nfl = flatten(F.relu(x3))   # nn.Flatten()\nq  = fc2(F.relu(fc1(fl)))  # Linear(3136, 512) -> Linear(512, 2)\na  = torch.argmax(q, axis=1).item()\n```",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n- `state` after `.unsqueeze(0)`: `(1, 4, 84, 84)`\n- `x1`: `(1, 32, 20, 20)` — $(84 - 8)/4 + 1 = 20$\n- `x2`: `(1, 64, 9, 9)` — $(20 - 4)/2 + 1 = 9$\n- `x3`: `(1, 64, 7, 7)` — $(9 - 3)/1 + 1 = 7$\n- `fl`: `(1, 3136)` — `start_dim=1` flattens $64 \\times 7 \\times 7 = 3{,}136$\n- `q`: `(1, 2)` — predicted Q-values for the 2 discrete Mario actions\n- `a`: Python `int` (`0` or `1`) — extracted via `.item()` from the `(1,)` argmax tensor.",
+      question: "Inside `Mario.act(state)`, a single stacked observation `state` has shape `(4, 84, 84)`. With `padding=0, dilation=1` on all convolutions, what are the exact shapes of `x1`, `x2`, `x3`, `fl`, and the return type of `a`?\n```python\nstate = state.unsqueeze(0)\nx1 = conv1(state)          # Conv2d(4, 32, k=8, s=4)\nx2 = conv2(F.relu(x1))     # Conv2d(32, 64, k=4, s=2)\nx3 = conv3(F.relu(x2))     # Conv2d(64, 64, k=3, s=1)\nfl = flatten(F.relu(x3))   # nn.Flatten()\nq  = fc2(F.relu(fc1(fl)))  # Linear(3136, 512) -> Linear(512, 2)\na  = torch.argmax(q, axis=1).item()\n```",
+      options: [
+        "`x1`: `(1, 32, 21, 21)`, `x2`: `(1, 64, 10, 10)`, `x3`: `(1, 64, 8, 8)`, `fl`: `(1, 4096)`, `a`: Python `int`",
+        "`x1`: `(1, 32, 20, 20)`, `x2`: `(1, 64, 9, 9)`, `x3`: `(1, 64, 7, 7)`, `fl`: `(3136,)`, `a`: `torch.Tensor` of shape `(1,)`",
+        "`x1`: `(1, 32, 20, 20)`, `x2`: `(1, 64, 9, 9)`, `x3`: `(1, 64, 7, 7)`, `fl`: `(1, 3136)`, `a`: Python `int`"
+      ],
+      answerIndex: 2,
+      explanation: "`state.unsqueeze(0)` yields `(1, 4, 84, 84)`. Applying $\\lfloor(H - k)/s\\rfloor + 1$: `x1` has $(84 - 8)/4 + 1 = 20 \\to$ `(1, 32, 20, 20)`; `x2` has $(20 - 4)/2 + 1 = 9 \\to$ `(1, 64, 9, 9)`; `x3` has $(9 - 3)/1 + 1 = 7 \\to$ `(1, 64, 7, 7)`. `nn.Flatten()` (`start_dim=1`) preserves the batch axis, giving `(1, 64 * 7 * 7) = (1, 3136)`, and `.item()` converts the `(1,)` argmax tensor to a Python `int`. Option A computes $84/4 = 21$ (forgetting to subtract `k` before dividing). Option B forgets that `nn.Flatten()` keeps `dim=0` and that `.item()` returns a Python scalar `int`, not a tensor.",
       sourceSection: "## Implementing a Deep RL algorithm"
     },
     {
@@ -353,15 +365,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "12-q22",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "param_count",
       topic: "Full DDQN MarioNet Parameter Audit (Trainable vs Frozen)",
       difficulty: "hard",
-      question: "Given that `self.prediction` in `MarioNet` has `77,984` convolutional parameters and `1,607,170` linear-head parameters, and `self.target = copy.deepcopy(self.prediction)` sets `p.requires_grad = False` for all its parameters:\n1. Compute the exact **trainable**, **frozen**, and **total stored** parameter counts of `MarioNet`.\n2. Identify which single layer accounts for ~95.3% of `self.prediction`'s parameters and explain architecturally why.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Exact counts:**\n   - **Trainable (`self.prediction`):** $77{,}984 + 1{,}607{,}170 = 1{,}685{,}154$.\n   - **Frozen (`self.target`):** $1{,}685{,}154$ (updated solely by periodic `load_state_dict`, never by backprop).\n   - **Total stored in `MarioNet`:** $2 \\times 1{,}685{,}154 = 3{,}370{,}308$.\n2. **Dominant layer:** `nn.Linear(3136, 512)` alone holds $1{,}606{,}144$ parameters ($1{,}606{,}144 / 1{,}685{,}154 \\approx 95.3\\%$), because dense connections map every flattened spatial-channel unit (`64 * 7 * 7 = 3,136`) to all `512` hidden units with independent weights, lacking the spatial weight sharing of `Conv2d`.",
+      question: "In `MarioNet`, `self.prediction` has `77,984` convolutional parameters and `1,607,170` linear-head parameters, while `self.target = copy.deepcopy(self.prediction)` sets `p.requires_grad = False` for all its weights. What are the exact **trainable**, **frozen**, and **total stored** parameter counts, and which layer dominates `self.prediction`?",
+      options: [
+        "`1,685,154` trainable, `1,685,154` frozen, `3,370,308` total; `nn.Linear(3136, 512)` alone holds ~95.3% (`1,606,144`) due to dense spatial-to-hidden connections.",
+        "`3,370,308` trainable, `0` frozen, `3,370,308` total; `Conv2d(64, 64, k=3)` dominates because convolutional filters are replicated across every spatial location.",
+        "`1,685,154` trainable, `77,984` frozen, `1,763,138` total; `nn.Linear(512, 2)` dominates because Q-value outputs require full gradient tracking across all action heads."
+      ],
+      answerIndex: 0,
+      explanation: "`self.prediction` holds $77{,}984 + 1{,}607{,}170 = 1{,}685{,}154$ trainable parameters, and `self.target` holds an identical $1{,}685{,}154$ frozen parameters (`requires_grad=False`, synced via `load_state_dict`), for $2 \\times 1{,}685{,}154 = 3{,}370{,}308$ total stored parameters. `nn.Linear(3136, 512)` alone accounts for $3{,}136 \\times 512 + 512 = 1{,}606{,}144$ parameters (~95.3%) because dense connections lack the spatial weight sharing of convolutions. Option B forgets that `self.target` is frozen and wrongly claims `Conv2d` does not share weights across space. Option C freezes only the conv backbone instead of the full target copy, and `nn.Linear(512, 2)` has only $1{,}026$ parameters.",
       sourceSection: "## Implementing a Deep RL algorithm"
     },
     {
@@ -417,15 +433,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "12-q26",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "debug_code",
       topic: "Burn-in Guard & Evaluation Exploration Rate Bugs",
       difficulty: "medium",
-      question: "Diagnose the exact runtime crash or behavioural bug in each snippet and write the fix:\n```python\n# Snippet 1: Training loop (batch_size=32, memory starts empty)\nfor step in range(10000):\n    mario.cache(state, next_state, action, reward, done)\n    q, loss = mario.learn()  # immediately calls random.sample(self.memory, 32)\n\n# Snippet 2: Replaying / evaluating a trained checkpoint\nmario.load(checkpoint_path)  # restores weights; exploration_rate remains 0.1\naction = mario.act(state)\n```",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Snippet 1 (Missing `burnin` / `batch_size` guard):** Calling `random.sample(self.memory, 32)` on step `0` when `len(self.memory) < 32` immediately raises `ValueError: Sample larger than population or is negative`. **Fix:** Guard `learn()` with `if self.curr_step < self.burnin: return None, None` (with `burnin >= batch_size`, e.g., `burnin = 100`, or check `len(self.memory) < self.batch_size`).\n2. **Snippet 2 (Non-zero `exploration_rate` during Replay/evaluation):** Leaving `mario.exploration_rate = 0.1` causes the evaluated agent to take random actions 10% of the time (e.g., jumping randomly into pits), distorting evaluation performance. **Fix:** Set `mario.exploration_rate = 0` before running evaluation/replay.",
+      question: "What exact failure occurs in each of these two Mario DDQN snippets?\n```python\n# Snippet 1: Training loop (batch_size=32, memory starts empty)\nfor step in range(10000):\n    mario.cache(state, next_state, action, reward, done)\n    q, loss = mario.learn()  # immediately calls random.sample(self.memory, 32)\n\n# Snippet 2: Replaying / evaluating a trained checkpoint\nmario.load(checkpoint_path)  # restores weights; exploration_rate remains 0.1\naction = mario.act(state)\n```",
+      options: [
+        "Snippet 1 silently samples with replacement and overfits step 0; Snippet 2 crashes with an `AttributeError` because `exploration_rate` must be deleted before calling `act()`.",
+        "Snippet 1 raises `ValueError` on step 0 (`len(memory) < 32`, missing `burnin` guard); Snippet 2 takes random actions 10% of the time unless `exploration_rate = 0` is set.",
+        "Snippet 1 causes an infinite loop waiting for `memory` to reach 32 transitions; Snippet 2 freezes Mario in place because `exploration_rate = 0.1` disables greedy `argmax` selection."
+      ],
+      answerIndex: 1,
+      explanation: "In Snippet 1, `random.sample(self.memory, 32)` samples *without* replacement, so calling it on step `0` when `len(self.memory) == 1 < 32` immediately raises `ValueError: Sample larger than population or is negative`; `learn()` must guard with `if self.curr_step < self.burnin: return None, None` (with `burnin >= batch_size`). In Snippet 2, leaving `exploration_rate = 0.1` causes the evaluated agent to act randomly 10% of the time instead of executing its greedy policy (`exploration_rate = 0`). Option A is wrong because `random.sample` never samples with replacement and `act()` reads `exploration_rate` normally. Option C is wrong because `random.sample` raises immediately rather than looping, and `0.1` still selects greedy actions 90% of the time.",
       sourceSection: "## Implementing a Deep RL algorithm"
     }
   ]

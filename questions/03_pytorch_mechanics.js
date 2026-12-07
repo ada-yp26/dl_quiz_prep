@@ -128,15 +128,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "03-q08",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
       topic: "Saving & Loading state_dict Checkpoints",
       difficulty: "hard",
-      question: "1. Contrast what is stored in `model.state_dict()` versus `optimiser.state_dict()`.\n2. List the exact 3 steps to reload a saved `model.state_dict()` for **inference**, and explain why step 3 is mandatory.\n3. If you resume training an `Adam` model from `model.state_dict()` **without** reloading `optimiser.state_dict()`, what happens to the loss curve right after resuming, and why?",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **`model.state_dict()` vs `optimiser.state_dict()`**: `model.state_dict()` maps layer parameter/buffer names to tensors (weights, biases, BatchNorm running stats). `optimiser.state_dict()` saves `param_groups` (lr, weight decay) and per-parameter `state` (e.g., Adam's running first/second moment estimates $m_t, v_t$ and step counters).\n2. **3-step inference reload**: (a) Instantiate the exact matching architecture, (b) call `model.load_state_dict(torch.load(path))`, (c) call **`model.eval()`**—mandatory because freshly instantiated models default to `.train()` mode.\n3. **Resuming Adam without optimiser state**: Loss typically spikes briefly because Adam's adaptive moment buffers ($m_t, v_t$) and step counts reset to zero, producing poorly scaled initial updates until moments re-accumulate.",
+      question: "When checkpointing a PyTorch `Adam` training run, what is the difference between `model.state_dict()` and `optimiser.state_dict()`, and what happens if you resume `Adam` training after reloading *only* `model.state_dict()`?",
+      options: [
+        "`model.state_dict()` stores weights/buffers while `optimiser.state_dict()` stores `param_groups` and Adam's moment buffers ($m_t, v_t$); omitting optimiser state resets moments and causes a brief loss spike.",
+        "`model.state_dict()` stores only trainable weights while `optimiser.state_dict()` stores BatchNorm running stats; omitting optimiser state raises a `RuntimeError` on the first `optimizer.step()`.",
+        "`model.state_dict()` stores the full Python class definition and weights while `optimiser.state_dict()` stores only the learning rate; omitting optimiser state leaves training identical if `lr` matches."
+      ],
+      answerIndex: 0,
+      explanation: "`model.state_dict()` maps parameter and buffer names (weights, biases, BatchNorm running stats) to tensors, whereas `optimiser.state_dict()` stores `param_groups` (lr, weight decay) and per-parameter state such as Adam's running first/second moment estimates ($m_t, v_t$) and step counts. Reloading only `model.state_dict()` resets Adam's moments to zero, causing poorly scaled initial steps and a temporary loss spike upon resuming (and for inference, always call `model.eval()` after `load_state_dict`). Option B misplaces BatchNorm stats and invents a `RuntimeError`; Option C falsely claims `state_dict()` saves the Python class definition and ignores Adam's adaptive moments.",
       sourceSection: "## 7. Save model to disk and load"
     },
     {
@@ -209,15 +213,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "03-q13",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
       topic: "model.eval() vs torch.no_grad() vs .detach()",
       difficulty: "medium",
-      question: "1. Contrast the exact responsibilities of `model.eval()`, `with torch.no_grad():`, and `tensor.detach()`.\n2. State specifically what goes wrong in a validation loop if you include:\n   - **Case A**: `model.eval()` *without* `with torch.no_grad():`\n   - **Case B**: `with torch.no_grad():` *without* `model.eval()`",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Distinct roles**:\n   - `model.eval()`: Toggles stateful layers (`Dropout` off, `BatchNorm` uses frozen running stats). Does **not** stop autograd.\n   - `with torch.no_grad():`: Disables autograd graph construction for all ops in the block, saving memory and compute. Does **not** change layer mode.\n   - `tensor.detach()`: Returns a single tensor view disconnected from the autograd graph (e.g., for `.cpu().numpy()` logging inside a training loop).\n2. **Failure cases**:\n   - **Case A (`eval()` only)**: Metrics are numerically right, but PyTorch wastes GPU memory and compute storing intermediate activations for an unused backward pass (risking OOM on large validation batches).\n   - **Case B (`no_grad()` only)**: Memory is saved, but `Dropout` stays active (stochastic, degraded accuracy) and `BatchNorm` uses validation batch stats while mutating its running mean/variance.",
+      question: "In a validation loop for a model containing `Dropout` and `BatchNorm`, what specifically goes wrong in **Case A** (using `model.eval()` *without* `with torch.no_grad():`) versus **Case B** (using `with torch.no_grad():` *without* `model.eval()`)?",
+      options: [
+        "Case A silently corrupts validation accuracy via active `Dropout`, whereas Case B computes exact validation metrics while wasting GPU memory on autograd graphs.",
+        "Both Case A and Case B produce identical validation metrics and memory usage because `model.eval()` and `torch.no_grad()` are aliases for disabling gradients.",
+        "Case A gives right metrics but wastes memory building unused autograd graphs, whereas Case B saves memory but keeps `Dropout` active and mutates `BatchNorm`."
+      ],
+      answerIndex: 2,
+      explanation: "`model.eval()` toggles stateful layers (`Dropout` off, `BatchNorm` uses frozen running stats) without disabling autograd, so Case A produces numerically correct metrics but wastes GPU memory/compute storing intermediate activations (risking OOM). `torch.no_grad()` disables autograd graph construction without toggling `self.training`, so Case B saves memory but leaves `Dropout` active and updates `BatchNorm` running stats with validation batches. Option A swaps Cases A and B; Option B falsely treats `eval()` and `no_grad()` as aliases.",
       sourceSection: "### Training and Validation Loops"
     },
     {
@@ -290,15 +298,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "03-q18",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "shape_trace",
       topic: "ChestMNIST Reconstruction FFN Shape Trace",
       difficulty: "medium",
-      question: "A single masked ChestMNIST image `img` has shape `(1, 28, 28)`. It is wrapped via `X = img.unsqueeze(0)` and passed into:\n```python\ndef forward(self, X):\n    x  = X.view(-1, 28 * 28)         # Step 1\n    h1 = F.mish(self.fc1(x))         # Linear(784, 150) — Step 2\n    h2 = F.mish(self.fc2(h1))        # Linear(150, 50)  — Step 3\n    h3 = F.mish(self.fc3(h2))        # Linear(50, 50)   — Step 4\n    h4 = F.mish(self.fc4(h3))        # Linear(50, 150)  — Step 5\n    y  = torch.sigmoid(self.fc5(h4)) # Linear(150, 784) — Step 6\n    return y.view(X.shape)           # Step 7\n```\n1. Give the exact shapes of `X`, and of the tensors after Steps 1, 3, 6, and 7.\n2. What output shape would `forward(img)` return if you forgot `.unsqueeze(0)` and passed `(1, 28, 28)` directly? Why would that still run for this FFN, whereas a model with `BatchNorm1d` or `Conv2d` would fail?",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Shapes**: `X`: `(1, 1, 28, 28)` $\\to$ Step 1 (`x`): `(1, 784)` $\\to$ Step 3 (`h2`): `(1, 50)` $\\to$ Step 6 (`y`): `(1, 784)` $\\to$ Step 7 (`return`): **`(1, 1, 28, 28)`**.\n2. **Without `.unsqueeze(0)`**: `img.view(-1, 784)` still reshapes `1 * 28 * 28` to `(1, 784)` and `y.view(img.shape)` reshapes back to **`(1, 28, 28)`**—it runs here only because `view(-1, 784)` implicitly supplies a batch axis of `1`. By contrast, `BatchNorm1d` in `train()` mode fails on batch size `1`, and standard batched `Conv2d` code expecting 4D `(B, C, H, W)` can misinterpret shapes when downstream code assumes a batch dimension.",
+      question: "A single masked ChestMNIST image `img` has shape `(1, 28, 28)`. It is wrapped as `X = img.unsqueeze(0)` and passed into:\n```python\ndef forward(self, X):\n    x  = X.view(-1, 28 * 28)\n    h1 = F.mish(self.fc1(x))         # Linear(784, 150)\n    h2 = F.mish(self.fc2(h1))        # Linear(150, 50)\n    h3 = F.mish(self.fc3(h2))        # Linear(50, 50)\n    h4 = F.mish(self.fc4(h3))        # Linear(50, 150)\n    y  = torch.sigmoid(self.fc5(h4)) # Linear(150, 784)\n    return y.view(X.shape)\n```\nWhat are the shapes of `X`, `h2`, and the return tensor—and what happens if you pass `img` directly without `.unsqueeze(0)`?",
+      options: [
+        "`(1, 1, 28, 28)`, `(1, 50)`, `(1, 1, 28, 28)`; passing `img` directly still runs via `view(-1, 784)` and returns `(1, 28, 28)`.",
+        "`(1, 1, 28, 28)`, `(1, 50)`, `(1, 784)`; passing `img` directly raises a `RuntimeError` because `X.view(-1, 784)` requires a 4D tensor.",
+        "`(1, 28, 28, 1)`, `(1, 150)`, `(1, 28, 28, 1)`; passing `img` directly raises a `RuntimeError` at `y.view(X.shape)` due to missing channels."
+      ],
+      answerIndex: 0,
+      explanation: "`img.unsqueeze(0)` prepends a batch axis to give `X` of shape `(1, 1, 28, 28)`. Then `x` is `(1, 784)`, `h1` is `(1, 150)`, `h2` is `(1, 50)`, `y` is `(1, 784)`, and `y.view(X.shape)` restores `(1, 1, 28, 28)`. If `img` `(1, 28, 28)` is passed directly, `view(-1, 784)` still reshapes `1 * 28 * 28` to `(1, 784)` and `y.view(img.shape)` returns `(1, 28, 28)` without error (unlike layers such as `BatchNorm1d` in `train()` mode). Option B ignores `y.view(X.shape)` and falsely claims `view` requires 4D input; Option C places `unsqueeze(0)` at the end and misidentifies `h2`.",
       sourceSection: "## 3. Modify our simpleFFN model"
     },
     {
@@ -354,15 +366,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "03-q22",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "param_count",
       topic: "Symmetric Reconstruction FFN Parameters & Memory",
       difficulty: "hard",
-      question: "Consider a symmetric ChestMNIST FFN `784 -> 64 -> 64 -> 784` with `Mish` and `Sigmoid` activations:\n1. Compute total trainable parameters with `bias=False` on all `nn.Linear` layers.\n2. Compute total trainable parameters with `bias=True` on all `nn.Linear` layers.\n3. Approximately how many bytes (and megabytes) of memory do the `bias=True` parameters occupy in standard `float32` (`4` bytes per parameter)?",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **`bias=False`**: $784(64) + 64(64) + 64(784) = 50,176 + 4,096 + 50,176 =$ **`104,448`**.\n2. **`bias=True`**: Add $64 + 64 + 784 = 912$ biases $\\implies 104,448 + 912 =$ **`105,360`**.\n3. **Memory in `float32`**: $105,360 \\times 4 = 421,440$ bytes $\\approx$ **`0.42 MB`** (or `0.40 MiB` using $1024^2$).",
+      question: "Consider a symmetric ChestMNIST FFN `784 -> 64 -> 64 -> 784` with `Mish` and `Sigmoid` activations. What are its exact trainable parameter counts with `bias=False` vs `bias=True` on all `nn.Linear` layers, and approximately how much memory do the `bias=True` parameters occupy in `float32` (`4` bytes each)?",
+      options: [
+        "`104,448` (`bias=False`), `104,576` (`bias=True`), `≈ 0.42 MB` in `float32`",
+        "`104,448` (`bias=False`), `105,360` (`bias=True`), `≈ 0.42 MB` in `float32`",
+        "`104,448` (`bias=False`), `105,360` (`bias=True`), `≈ 0.84 MB` in `float32`"
+      ],
+      answerIndex: 1,
+      explanation: "With `bias=False`: $784(64) + 64(64) + 64(784) = 50,176 + 4,096 + 50,176 = 104,448$. With `bias=True`, adding biases across all 3 linear layers ($64 + 64 + 784 = 912$) gives $104,448 + 912 = 105,360$. At `4` bytes per `float32` parameter, memory is $105,360 \\times 4 = 421,440$ bytes $\\approx 0.42\\text{ MB}$ (`0.40 MiB`). Option A (`104,576`) omits the `784` biases on the final output layer ($+128$ instead of $+912$); Option C (`0.84 MB`) multiplies by `8` bytes (`float64`) instead of `4` bytes (`float32`).",
       sourceSection: "## 3. Modify our simpleFFN model"
     },
     {
@@ -418,15 +434,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "03-q26",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "debug_code",
       topic: "Debugging a Custom PyTorch Dataset",
       difficulty: "medium",
-      question: "Inspect the custom `Dataset` below, where `raw_imgs` has shape `(1000, 28, 28)`:\n```python\nclass BrokenChestDataset(Dataset):\n    def __init__(self, raw_imgs):\n        self.data = raw_imgs  # Bug 1\n\n    def __getitem__(self, idx):\n        img = self.data[idx]\n        return img * 0.5, img\n    # Bug 2: __len__ is missing\n```\n1. What exact error occurs when wrapping `BrokenChestDataset` in `DataLoader(ds, batch_size=32, shuffle=True)`?\n2. Even after fixing Bug 2, what fails when passing a batch from this loader into `nn.Conv2d(1, 16, kernel_size=3)`?\n3. Write the two exact fixes.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Bug 2 (Missing `__len__`)**: `DataLoader(..., shuffle=True)` instantiates `RandomSampler(ds)`, which calls `len(ds)` and immediately raises `TypeError: object of type 'BrokenChestDataset' has no len()`.\n2. **Bug 1 (Missing channel dim)**: Each item is `(28, 28)`, so a batch of 32 is 3D `(32, 28, 28)`. `nn.Conv2d(1, 16, 3)` interprets a 3D input as an unbatched `(C, H, W)` image with `C=32 != 1`, raising a channel mismatch `RuntimeError`.\n3. **Fixes**: Add `def __len__(self): return len(self.data)` and set `self.data = raw_imgs.unsqueeze(1)` in `__init__` (giving `(1000, 1, 28, 28)`).",
+      question: "Inspect the custom `Dataset` below, where `raw_imgs` has shape `(1000, 28, 28)`:\n```python\nclass BrokenChestDataset(Dataset):\n    def __init__(self, raw_imgs):\n        self.data = raw_imgs\n    def __getitem__(self, idx):\n        img = self.data[idx]\n        return img * 0.5, img\n```\nWhat two errors occur when wrapping this dataset in `DataLoader(ds, batch_size=32, shuffle=True)` and passing a batch into `nn.Conv2d(1, 16, kernel_size=3)`?",
+      options: [
+        "`DataLoader` succeeds by inferring `len(self.data)` automatically, and `Conv2d` succeeds by broadcasting `(32, 28, 28)` into `(32, 1, 28, 28)`.",
+        "Missing `__len__` causes `DataLoader` to return an empty iterator, and `img * 0.5` converts `self.data` to `float64`, causing a dtype error in `Conv2d`.",
+        "Missing `__len__` raises `TypeError` in `RandomSampler`, and even after fixing it, `(32, 28, 28)` fails in `Conv2d(1, 16, 3)` because `C=32 != 1` without `unsqueeze(1)`."
+      ],
+      answerIndex: 2,
+      explanation: "First, `DataLoader(..., shuffle=True)` creates a `RandomSampler(ds)` that calls `len(ds)`, immediately raising `TypeError: object of type 'BrokenChestDataset' has no len()` until `def __len__(self): return len(self.data)` is added. Second, without `self.data = raw_imgs.unsqueeze(1)`, each item is `(28, 28)` so a batch of 32 is 3D `(32, 28, 28)`; `nn.Conv2d(1, 16, 3)` interprets a 3D input as an unbatched `(C, H, W)` image with `C=32 != 1`, raising a `RuntimeError`. Options A and B both misstate how `DataLoader` and `Conv2d` handle missing `__len__` and missing channel dimensions.",
       sourceSection: "## 2. Create a custom dataset"
     }
   ]

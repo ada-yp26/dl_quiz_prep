@@ -128,15 +128,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "01-q08",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
       topic: "Capacity vs Generalisation in simpleFFN",
       difficulty: "hard",
-      question: "In the afternoon MNIST exercise, simplifying `simpleFFN` (`bias=False`, `Sigmoid` activations) from two hidden layers `(200, 50)` (`167,300` params) to one hidden layer `(128,)` (`101,632` params) **improved** validation accuracy (`0.935` $\\to$ `0.944`) and test accuracy (`0.9374` $\\to$ `0.9449`).\n1. Explain the **two** distinct mechanisms why the smaller, shallower network outperformed the larger one here.\n2. Would you still expect the 1-hidden-layer network to beat the 2-hidden-layer network if `Sigmoid` were replaced with `ReLU` and proper regularisation were used? Justify briefly.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Two mechanisms for `(128,)` beating `(200, 50)`**:\n   - **Reduced Sigmoid vanishing-gradient depth penalty**: Removing a saturating `Sigmoid` layer shortens the chain-rule path, allowing stronger gradients to reach the first layer (`784 -> 128`) within the 30-epoch budget.\n   - **Better capacity–generalisation trade-off**: Dropping from `167,300` to `101,632` parameters lowers excess complexity for a flat FFN on MNIST, reducing overfitting and improving validation/test accuracy.\n2. **With `ReLU` + regularisation**: No—without `Sigmoid` saturation stalling the deeper layer, a 2-hidden-layer `ReLU` network has greater hierarchical expressivity and, when regularised against overfitting, typically outperforms a single hidden layer on MNIST.",
+      question: "In the afternoon MNIST exercise, simplifying `simpleFFN` (`bias=False`, `Sigmoid` activations) from two hidden layers `(200, 50)` (`167,300` params) to one hidden layer `(128,)` (`101,632` params) improved validation accuracy (`0.935` $\\to$ `0.944`) and test accuracy (`0.9374` $\\to$ `0.9449`). Which explanation best accounts for this result?",
+      options: [
+        "Two hidden layers exceed MNIST's intrinsic rank of 128, so the `200 -> 50` bottleneck permanently discards discriminative pixel features before the output layer.",
+        "Removing one saturating `Sigmoid` layer eases vanishing gradients while dropping excess parameters (`167,300` $\\to$ `101,632`) improves generalisation.",
+        "A single hidden layer is strictly superior to two hidden layers on MNIST regardless of activation choice, even when `ReLU` and regularisation are added."
+      ],
+      answerIndex: 1,
+      explanation: "Two mechanisms explain why `(128,)` beat `(200, 50)` under `Sigmoid`: (1) removing a saturating `Sigmoid` layer shortens the chain-rule path so stronger gradients reach the first layer within 30 epochs, and (2) reducing parameters from `167,300` to `101,632` lowers excess capacity and improves the bias–variance trade-off. Option A is false (a `50`-unit bottleneck can still represent MNIST well—`200 -> 50` with `Mish` later exceeds 98% accuracy), and Option C is false (with `ReLU` and proper regularisation, a 2-hidden-layer FFN has stronger hierarchical expressivity and typically outperforms a single hidden layer).",
       sourceSection: "## 2. simpleFFN exercise"
     },
     {
@@ -209,15 +213,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "01-q13",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
       topic: "Diagnosing Underfitting, Good Fit & Overfitting on Spiral",
       difficulty: "medium",
-      question: "Consider three `ReLU` models trained on the Spiral dataset (`350` train / `150` test, `lr=0.03`, `batch_size=10`):\n- **Model A** (1 hidden layer $\\times$ 8, 2 raw inputs): High train and test loss even after 3500 epochs.\n- **Model B** (2 hidden layers $\\times$ 8, 2 raw inputs): Train loss `0.019`, test loss `0.050`, both decreasing in parallel.\n- **Model C** (3 hidden layers $\\times$ 8, 7 engineered inputs): Converges in <200 epochs, test loss ~$4\\times$ train loss.\n\nDiagnose the bias–variance regime of each model and state the primary remedy for Models A and C.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Model A — High bias / Underfitting**: Both train and test loss remain high because a single 8-neuron hidden layer (`33` params) lacks the depth/capacity to separate the intertwined spirals. *Remedy*: increase depth/capacity.\n2. **Model B — Good fit / Well-generalised**: Both train (`0.019`) and test (`0.050`) losses are low and track downward in parallel without diverging.\n3. **Model C — High variance / Overfitting**: Rapidly fits training points using `217` parameters and 7 non-linear features, but test loss becomes ~$4\\times$ train loss. *Remedy*: apply regularisation ($L_2$, dropout), reduce capacity/features, or add more training data.",
+      question: "Consider three `ReLU` models trained on the Spiral dataset (`350` train / `150` test, `lr=0.03`, `batch_size=10`):\n- **Model A** (1 hidden layer $\\times$ 8, 2 raw inputs): High train and test loss even after 3500 epochs.\n- **Model B** (2 hidden layers $\\times$ 8, 2 raw inputs): Train loss `0.019`, test loss `0.050`, both falling together.\n- **Model C** (3 hidden layers $\\times$ 8, 7 engineered inputs): Converges in <200 epochs, test loss ~$4\\times$ train loss.\n\nWhich diagnosis and primary remedy pairing is most accurate?",
+      options: [
+        "Model A suffers from high variance (add $L_2$ regularisation); Model B is well-generalised; Model C suffers from high bias (add more hidden layers).",
+        "Model A is underfitting due to `lr=0.03` being too large (lower `lr`); Model B is overfitting (`0.050 > 0.019`); Model C is optimal because it converges fastest.",
+        "Model A suffers from high bias/underfitting (increase depth/capacity); Model B is well-generalised; Model C overfits (add regularisation or reduce capacity)."
+      ],
+      answerIndex: 2,
+      explanation: "Model A's persistently high train and test losses indicate high bias / underfitting because a single 8-unit layer (`33` params) lacks the depth to separate intertwined spirals; the remedy is more depth/capacity. Model B's low, co-decreasing train (`0.019`) and test (`0.050`) losses reflect a good fit. Model C's rapid convergence with test loss ~$4\\times$ train loss indicates high variance / overfitting; the remedy is regularisation ($L_2$, dropout), fewer features/parameters, or more data. Option A swaps high bias and high variance between Models A and C; Option B misdiagnoses Model A's capacity bottleneck and mistakes fast training convergence in Model C for good generalisation.",
       sourceSection: "## 1. Tensorflow exercises"
     },
     {
@@ -290,15 +298,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "01-q18",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "shape_trace",
       topic: "Debugging Flatten & Reshape Mismatches",
       difficulty: "hard",
-      question: "An MNIST batch `X` has shape `(64, 1, 28, 28)` and `fc1 = nn.Linear(784, 128)`, `fc2 = nn.Linear(128, 10)`:\n1. Why does calling `fc1(X)` directly raise a `RuntimeError`?\n2. Why does calling `fc1(X.view(784, -1))` ALSO raise a `RuntimeError`?\n3. Write the correct reshape line and trace the exact shapes of `x`, `h = torch.relu(fc1(x))`, and `out = fc2(h)`.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Unflattened `fc1(X)`**: `nn.Linear(784, 128)` requires the **last** dimension to be `784`, but `X` has shape `(64, 1, 28, 28)` (last dimension `28`).\n2. **Transposed `X.view(784, -1)`**: Reshapes `X` to `(784, 64)`, whose last dimension is `64 != 784` (and also scrambles pixel/batch memory layout!).\n3. **Correct reshape & trace**: `x = X.view(-1, 784)` (or `X.flatten(start_dim=1)`) gives `x`: **`(64, 784)`** $\\to$ `h`: **`(64, 128)`** $\\to$ `out`: **`(64, 10)`**.",
+      question: "An MNIST batch `X` has shape `(64, 1, 28, 28)` and `fc1 = nn.Linear(784, 128)`. Why do both `fc1(X)` and `fc1(X.view(784, -1))` raise a `RuntimeError`, and what reshape fixes it?",
+      options: [
+        "Both fail because `fc1` requires last dim `784` (not `28` or `64`), and `X.view(784, -1)` also scrambles batch/pixel order; use `X.view(-1, 784)` for `(64, 128)`.",
+        "`fc1(X)` fails only because `X` is 4D, whereas `X.view(784, -1)` is valid 2D and fails only because `64` is not divisible by `128`; use `X.view(128, -1)` instead.",
+        "`fc1(X)` fails because `nn.Linear` cannot accept channels of size `1`, while `X.view(784, -1)` succeeds and outputs `(128, 64)`; use `X.squeeze(1)` for `(64, 128)`."
+      ],
+      answerIndex: 0,
+      explanation: "`nn.Linear(784, 128)` multiplies along the **last** dimension expecting `784`. Raw `X` has shape `(64, 1, 28, 28)` (last dim `28 != 784`), and `X.view(784, -1)` reshapes to `(784, 64)` (last dim `64 != 784`, while also mixing pixels across samples). Using `X.view(-1, 784)` (or `X.flatten(start_dim=1)`) produces `(64, 784)`, which `fc1` maps to `(64, 128)`. Option B is false (`nn.Linear` accepts 4D tensors if the last dim matches, and `64` vs `128` is unrelated), and Option C is false (`X.squeeze(1)` still leaves `(64, 28, 28)` with last dim `28`).",
       sourceSection: "## 5. A simple feed-forward network (FFN) with PyTorch"
     },
     {
@@ -354,15 +366,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "01-q22",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "param_count",
       topic: "Multi-Layer FFN With Mixed Bias & Dropout",
       difficulty: "medium",
-      question: "Compute the exact total trainable parameters of the network below (`nn.ReLU` and `nn.Dropout` have `0` parameters; `nn.BatchNorm1d(C)` has `2 * C` trainable affine parameters):\n```python\nnn.Sequential(\n    nn.Linear(784, 128, bias=True),\n    nn.ReLU(),\n    nn.Dropout(p=0.2),\n    nn.Linear(128, 64, bias=True),\n    nn.ReLU(),\n    nn.Linear(64, 10, bias=False)\n)\n```\n1. Show the layer-by-layer total.\n2. How does the total change if `nn.BatchNorm1d(128)` is inserted immediately after `nn.Linear(784, 128, bias=True)`?",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Layer-by-layer breakdown**:\n   - `Linear(784, 128, bias=True)`: $784 \\times 128 + 128 = 100,352 + 128 = 100,480$\n   - `Linear(128, 64, bias=True)`: $128 \\times 64 + 64 = 8,192 + 64 = 8,256$\n   - `Linear(64, 10, bias=False)`: $64 \\times 10 = 640$\n   - `ReLU` & `Dropout`: `0`\n   - **Total** = $100,480 + 8,256 + 640 =$ **`109,376`**.\n2. **With `nn.BatchNorm1d(128)`**: Adds $2 \\times 128 = 256$ trainable parameters ($\\gamma, \\beta$), bringing the total to $109,376 + 256 =$ **`109,632`**.",
+      question: "Consider the network below (`nn.ReLU` and `nn.Dropout` have `0` parameters; `nn.BatchNorm1d(C)` has `2 * C` trainable affine parameters):\n```python\nnn.Sequential(\n    nn.Linear(784, 128, bias=True),\n    nn.ReLU(),\n    nn.Dropout(p=0.2),\n    nn.Linear(128, 64, bias=True),\n    nn.ReLU(),\n    nn.Linear(64, 10, bias=False)\n)\n```\nWhat is its exact trainable parameter count, and what does the total become if `nn.BatchNorm1d(128)` is inserted immediately after the first `Linear` layer?",
+      options: [
+        "`109,386` originally; `109,642` after inserting `nn.BatchNorm1d(128)`",
+        "`109,376` originally; `109,632` after inserting `nn.BatchNorm1d(128)`",
+        "`109,376` originally; `109,888` after inserting `nn.BatchNorm1d(128)`"
+      ],
+      answerIndex: 1,
+      explanation: "Layer-by-layer trainable parameters:\n- `Linear(784, 128, bias=True)`: $784 \\times 128 + 128 = 100,480$\n- `Linear(128, 64, bias=True)`: $128 \\times 64 + 64 = 8,256$\n- `Linear(64, 10, bias=False)`: $64 \\times 10 = 640$\n- `ReLU` and `Dropout`: `0`\nOriginal total = $100,480 + 8,256 + 640 = 109,376$. Inserting `nn.BatchNorm1d(128)` adds $2 \\times 128 = 256$ trainable parameters ($\\gamma, \\beta$), giving $109,376 + 256 = 109,632$. Option A mistakenly adds `10` biases to the `bias=False` final layer (`+10` on both totals); Option C mistakenly counts `BatchNorm1d`'s `256` non-trainable running mean/variance buffers as trainable (`+512` instead of `+256`).",
       sourceSection: "## 5. A simple feed-forward network (FFN) with PyTorch"
     },
     {
@@ -418,15 +434,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "01-q26",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "debug_code",
       topic: "Exact vs Biased Epoch Loss Aggregation",
       difficulty: "hard",
-      question: "Suppose `criterion = nn.CrossEntropyLoss()` (default `reduction='mean'`) is evaluated on a `100`-sample validation set with `batch_size=64` (`drop_last=False`). Batch 1 (`64` samples) has mean loss `0.20`, and Batch 2 (`36` samples) has mean loss `0.60`.\n```python\n# Version A\nepoch_loss_A = sum(batch_means) / len(val_loader)\n\n# Version B\nepoch_loss_B = sum(m * b_size for m, b_size in batches) / len(val_loader.dataset)\n```\n1. Compute the exact numeric values of `epoch_loss_A` and `epoch_loss_B`.\n2. Explain why Version A is biased and why multiplying by `X.size(0)` in Version B fixes it.\n3. What additional memory bug occurs if you accumulate `train_loss += loss * X.size(0)` without `.item()`?",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Numeric values**:\n   - `epoch_loss_A` = $(0.20 + 0.60) / 2 =$ **`0.400`**.\n   - `epoch_loss_B` = $(64 \\times 0.20 + 36 \\times 0.60) / 100 = (12.8 + 21.6) / 100 =$ **`0.344`**.\n2. **Why Version A is biased**: Averaging batch means equally gives the 36-sample final batch the same 50% weight as the 64-sample batch, over-weighting the smaller tail batch. Multiplying each mean by `X.size(0)` recovers the exact sum of per-sample losses before dividing by total samples `len(dataset)`.\n3. **Missing `.item()` memory leak**: Accumulating the raw autograd tensor `loss` keeps every mini-batch's computation graph alive in memory for the entire epoch instead of freeing it after `backward()`, risking out-of-memory (OOM) crashes.",
+      question: "`criterion = nn.CrossEntropyLoss()` (default `reduction='mean'`) is evaluated on a `100`-sample validation set with `batch_size=64` (`drop_last=False`). Batch 1 (`64` samples) has mean loss `0.20`, and Batch 2 (`36` samples) has mean loss `0.60`.\n```python\nepoch_loss_A = sum(batch_means) / len(val_loader)\nepoch_loss_B = sum(m * b_size for m, b_size in batches) / len(val_loader.dataset)\n```\nWhat are the values of `epoch_loss_A` and `epoch_loss_B`, and what happens if `loss` tensors are summed without `.item()`?",
+      options: [
+        "`epoch_loss_A = 0.400` (over-weights the 36-sample tail batch), `epoch_loss_B = 0.344` (exact); omitting `.item()` retains autograd graphs across batches and risks OOM.",
+        "`epoch_loss_A = 0.344` (exact), `epoch_loss_B = 0.400` (double-counts sample sizes); omitting `.item()` only slows CPU logging without increasing GPU memory usage.",
+        "`epoch_loss_A = 0.400` and `epoch_loss_B = 0.344`, but both are biased unless `drop_last=True`; omitting `.item()` raises a `RuntimeError` on the second batch."
+      ],
+      answerIndex: 0,
+      explanation: "`epoch_loss_A` averages batch means equally: $(0.20 + 0.60) / 2 = 0.400$, giving the 36-sample tail batch 50% weight instead of 36%. `epoch_loss_B` weights each batch mean by its size before dividing by `100`: $(64 \\times 0.20 + 36 \\times 0.60) / 100 = (12.8 + 21.6) / 100 = 0.344$, recovering the exact dataset mean. Accumulating raw `loss` tensors without `.item()` keeps every mini-batch's computation graph alive in memory for the entire epoch, causing memory leaks / OOM crashes. Option B swaps the two values and understates the memory leak; Option C wrongly claims `epoch_loss_B` is biased and falsely claims missing `.item()` raises an immediate `RuntimeError`.",
       sourceSection: "## 5. A simple feed-forward network (FFN) with PyTorch"
     }
   ]

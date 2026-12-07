@@ -94,15 +94,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "06-q06",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
       topic: "MSE as Gaussian MLE & BCE as Bernoulli MLE",
       difficulty: "hard",
-      question: "Derive the probabilistic justification for the two foundational supervised deep learning losses:\n1. Starting from $y^{(i)} = f(x^{(i)}; \\theta) + \\epsilon$ with i.i.d. noise $\\epsilon \\sim \\mathcal{N}(0, \\sigma^2)$, show why minimising **Mean Squared Error (MSE)** is equivalent to MLE.\n2. Starting from a Bernoulli likelihood for binary labels $y^{(i)} \\in \\{0, 1\\}$ with predicted probability $p_i = h_\\theta(x^{(i)})$, show why minimising **Binary Cross-Entropy (BCE)** is equivalent to MLE.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **MSE $\\equiv$ Gaussian MLE:**\n   - Likelihood per sample: $p(y^{(i)} \\mid x^{(i)}; \\theta) = \\frac{1}{\\sqrt{2\\pi\\sigma^2}} \\exp\\!\\left(-\\frac{(y^{(i)} - f(x^{(i)}; \\theta))^2}{2\\sigma^2}\\right)$.\n   - Negative log-likelihood over $N$ i.i.d. samples: $\\text{NLL}(\\theta) = \\frac{N}{2}\\log(2\\pi\\sigma^2) + \\frac{1}{2\\sigma^2}\\sum_{i=1}^N (y^{(i)} - f(x^{(i)}; \\theta))^2$.\n   - Since $\\sigma^2$ is fixed w.r.t. $\\theta$, dropping constants and positive scale factors leaves $\\sum_{i=1}^N (y^{(i)} - f(x^{(i)}; \\theta))^2$ (minimising MSE).\n2. **BCE $\\equiv$ Bernoulli MLE:**\n   - Bernoulli PMF: $P(y^{(i)} \\mid x^{(i)}; \\theta) = p_i^{y^{(i)}} (1 - p_i)^{1 - y^{(i)}}$.\n   - Negative log-likelihood: $-\\sum_{i=1}^N \\left[ y^{(i)} \\log p_i + (1 - y^{(i)}) \\log(1 - p_i) \\right]$, which is exactly Binary Cross-Entropy.",
+      question: "Under Maximum Likelihood Estimation (MLE) for i.i.d. supervised data $\\{(x^{(i)}, y^{(i)})\\}_{i=1}^N$, which pair of conditional likelihood assumptions yields **Mean Squared Error (MSE)** and **Binary Cross-Entropy (BCE)** as equivalent negative log-likelihood objectives?",
+      options: [
+        "MSE follows from i.i.d. Gaussian noise $y^{(i)} \\sim \\mathcal{N}(f_\\theta(x^{(i)}), \\sigma^2)$ with fixed $\\sigma^2$, and BCE follows from a Bernoulli likelihood $p_i^{y^{(i)}}(1-p_i)^{1-y^{(i)}}$.",
+        "MSE follows from a Laplace noise model $y^{(i)} \\sim \\text{Laplace}(f_\\theta(x^{(i)}), b)$ with fixed $b$, and BCE follows from a Gaussian likelihood whose variance is clamped to `[0, 1]`.",
+        "MSE follows from a Bernoulli likelihood over continuous targets $y^{(i)} \\in \\mathbb{R}$, and BCE follows from a Gaussian likelihood after applying `LogSoftmax` to the predicted variance."
+      ],
+      answerIndex: 0,
+      explanation: "With $y^{(i)} \\mid x^{(i)} \\sim \\mathcal{N}(f_\\theta(x^{(i)}), \\sigma^2)$, the negative log-likelihood is $\\frac{N}{2}\\log(2\\pi\\sigma^2) + \\frac{1}{2\\sigma^2}\\sum_{i=1}^N (y^{(i)} - f_\\theta(x^{(i)}))^2$; dropping constants w.r.t. $\\theta$ leaves MSE. With a Bernoulli PMF $p_i^{y^{(i)}}(1-p_i)^{1-y^{(i)}}$, the NLL is $-\\sum_{i=1}^N [y^{(i)}\\log p_i + (1 - y^{(i)})\\log(1 - p_i)]$, which is exact BCE. Option B is false (Laplace noise leads to $L_1$/MAE, not MSE, and BCE is Bernoulli, not Gaussian); Option C swaps and misstates both likelihoods.",
       sourceSection: "## 3. Maximum Likelihood Estimation"
     },
     {
@@ -192,15 +196,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "06-q12",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
       topic: "Overfitting Workflow & Per-Layer Gradient Norms",
       difficulty: "hard",
-      question: "Based on the Training Guide:\n1. Explain the rationale behind the **\"overfit first, then regularise\"** workflow.\n2. List **three** regularisation levers to apply once overfitting appears (before shrinking model capacity).\n3. Explain how plotting **per-layer gradient norms** distinguishes vanishing from exploding gradients, and give **three** targeted architectural/optimisation fixes.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Overfit first, then regularise:** Demonstrating that the model can overfit proves both that the training pipeline is bug-free and that the architecture has sufficient representational capacity for the task; only after confirming capacity should you constrain variance to improve generalisation.\n2. **Regularisation levers (any 3+):** Dropout, BatchNorm / LayerNorm, label-preserving data augmentation, L2 weight decay, or early stopping.\n3. **Gradient diagnostics & fixes:** Plotting per-layer gradient norms (`p.grad.norm()`) shows **vanishing gradients** when norms decay exponentially toward `0` in earlier layers, and **exploding gradients** when norms grow huge or turn `NaN`. Fixes (any 3+): ReLU-family activations (avoid Sigmoid/Tanh saturation), BatchNorm/LayerNorm, residual skip connections, and gradient clipping (`clip_grad_norm_` for exploding gradients).",
+      question: "According to the Training Guide, why should you **overfit first, then regularise**, and what does plotting per-layer gradient norms (`p.grad.norm()`) reveal if earlier layers decay exponentially toward `0`?",
+      options: [
+        "Overfitting first proves regularisation is unnecessary on the full dataset, and decaying early-layer norms indicate exploding gradients fixed by raising the learning rate.",
+        "Overfitting first verifies a bug-free pipeline and sufficient capacity before adding regularisers, and decaying early-layer norms diagnose vanishing gradients (fixed via ReLU, norm layers, or skips).",
+        "Overfitting first minimises validation variance before training begins, and decaying early-layer norms indicate healthy convergence where early filters have reached their global optimum."
+      ],
+      answerIndex: 1,
+      explanation: "Overfitting first proves both that the training loop is bug-free and that the model has enough capacity for the task; only then should you apply regularisers (Dropout, BatchNorm/LayerNorm, data augmentation, weight decay, early stopping). Plotting per-layer `p.grad.norm()` exposes **vanishing gradients** when norms shrink exponentially toward `0` in earlier layers (addressed with ReLU-family activations, normalisation layers, or residual skips) versus **exploding gradients** when norms blow up or turn `NaN` (addressed with gradient clipping). Options A and C misinterpret both the workflow and the gradient diagnostic.",
       sourceSection: "## 2. A design and training guide"
     },
     {
@@ -273,15 +281,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "06-q17",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "shape_trace",
       topic: "Sequence (B, L, D) Projection & Pooling Trace",
       difficulty: "medium",
-      question: "Trace the exact tensor shapes of `h`, `pooled`, and `logits` in the sequence-classification snippet below, and explain why `nn.Linear(64, 128)` and `nn.LayerNorm(128)` accept a 3D `(B, L, D)` tensor directly without flattening:\n```python\nx = torch.randn(16, 25, 64)  # (B, L, D)\nh = nn.LayerNorm(128)(nn.Linear(64, 128)(x))\npooled = h.mean(dim=1)\nlogits = nn.Linear(128, 5)(pooled)\n```",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **`h`:** **`(16, 25, 128)`**. Both `nn.Linear(64, 128)` and `nn.LayerNorm(128)` operate exclusively over the **last dimension** (`D`), applying the same linear projection and per-token normalisation independently across all `(B, L)` positions.\n2. **`pooled`:** **`(16, 128)`**. `.mean(dim=1)` averages across the sequence length axis `L = 25` (`keepdim=False` by default).\n3. **`logits`:** **`(16, 5)`**. Projects each 128-dim pooled sequence representation to 5 class logits.",
+      question: "Trace the exact tensor shapes of `h`, `pooled`, and `logits` in the sequence-classification snippet below:\n```python\nx = torch.randn(16, 25, 64)  # (B, L, D)\nh = nn.LayerNorm(128)(nn.Linear(64, 128)(x))\npooled = h.mean(dim=1)\nlogits = nn.Linear(128, 5)(pooled)\n```",
+      options: [
+        "`h`: `(16, 25, 128)`, `pooled`: `(25, 128)`, `logits`: `(25, 5)`",
+        "`h`: `(16, 25, 128)`, `pooled`: `(16, 1, 128)`, `logits`: `(16, 1, 5)`",
+        "`h`: `(16, 25, 128)`, `pooled`: `(16, 128)`, `logits`: `(16, 5)`"
+      ],
+      answerIndex: 2,
+      explanation: "Both `nn.Linear(64, 128)` and `nn.LayerNorm(128)` operate exclusively over the last dimension (`D`), applying the same projection and per-token normalisation independently across all `(B, L)` positions to yield `h` of shape `(16, 25, 128)`. Calling `h.mean(dim=1)` (default `keepdim=False`) averages over the sequence axis `L = 25`, giving `pooled` of shape `(16, 128)`, and `nn.Linear(128, 5)` produces `logits` of shape `(16, 5)`. Option A reduces over the batch axis (`dim=0`); Option B assumes `keepdim=True`.",
       sourceSection: "## 2. A design and training guide"
     },
     {
@@ -354,15 +366,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "06-q22",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "param_count",
       topic: "Multivariate Normal Parameters: Full vs Diagonal Covariance",
       difficulty: "hard",
-      question: "Suppose a generative model parameterises a $D = 10$-dimensional Multivariate Normal distribution $\\mathcal{N}(\\mu, \\Sigma)$.\n1. How many independent scalar parameters are needed if $\\Sigma$ is a **full** symmetric $10 \\times 10$ covariance matrix?\n2. How many scalar parameters are needed if $\\Sigma$ is constrained to be **diagonal**?\n3. Explain how these two parameter counts scale with $D$ and why high-dimensional image models typically assume a diagonal covariance.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Full covariance $\\mathcal{N}(\\mu, \\Sigma)$:**\n   - Mean vector $\\mu$: $D = 10$.\n   - Symmetric $D \\times D$ covariance matrix $\\Sigma$: $\\frac{D(D + 1)}{2} = \\frac{10 \\times 11}{2} = 55$ unique entries.\n   - **Total:** $10 + 55 = \\mathbf{65}$ scalar parameters.\n2. **Diagonal covariance $\\mathcal{N}(\\mu, \\text{diag}(\\sigma^2))$:**\n   - Mean $\\mu$: $10$; diagonal variances $\\sigma_1^2, \\dots, \\sigma_{10}^2$: $10$.\n   - **Total:** $10 + 10 = \\mathbf{20}$ scalar parameters.\n3. **Scaling:** Full covariance scales quadratically as $O(D^2)$, whereas diagonal scales linearly as $O(D)$. For even a small $28 \\times 28$ image ($D = 784$), a full covariance matrix would require over 307,000 parameters per sample and $O(D^3)$ inversion cost.",
+      question: "A generative model parameterises a $D = 10$-dimensional Multivariate Normal $\\mathcal{N}(\\mu, \\Sigma)$. How many independent scalar parameters are needed for a **full** symmetric covariance matrix $\\Sigma$ versus a **diagonal** covariance matrix, and how do both scale with $D$?",
+      options: [
+        "Full: `65` ($O(D^2)$); Diagonal: `20` ($O(D)$)",
+        "Full: `110` ($O(D^2)$); Diagonal: `20` ($O(D)$)",
+        "Full: `55` ($O(D^2)$); Diagonal: `10` ($O(D)$)"
+      ],
+      answerIndex: 0,
+      explanation: "For a full symmetric $D \\times D$ covariance matrix, $\\mu$ contributes $D = 10$ parameters and $\\Sigma$ contributes $\\frac{D(D + 1)}{2} = \\frac{10 \\times 11}{2} = 55$ unique entries, totalling $65$ ($O(D^2)$). For a diagonal covariance, $\\mu$ and the diagonal variances each contribute $D = 10$, totalling $20$ ($O(D)$)—which is why high-dimensional image models typically assume diagonal covariances. Option B counts all $D^2 = 100$ entries of $\\Sigma$ without exploiting symmetry ($10 + 100 = 110$); Option C omits the $D = 10$ mean parameters $\\mu$ from both counts.",
       sourceSection: "## 2. Probability basics"
     },
     {
@@ -418,15 +434,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "06-q26",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "debug_code",
       topic: "Floating-Point Underflow in i.i.d. Likelihood",
       difficulty: "hard",
-      question: "A student implements negative log-likelihood for `N = 10,000` i.i.d. predictions `probs` (shape `(10000,)`, each value around `0.2`, dtype `float32`) as follows:\n```python\nlikelihood = torch.prod(probs)\nnll = -torch.log(likelihood)\n```\nWhen executed, `nll` evaluates to `tensor(inf)` and `nll.backward()` produces `NaN` gradients. Explain **why** this happens numerically and write the exact **1-line fix** that computes the mathematically equivalent NLL stably.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Numerical root cause (underflow):** Multiplying 10,000 probabilities around `0.2` yields $0.2^{10000} \\approx 10^{-6990}$, far below the smallest representable positive `float32` value ($\\approx 1.4 \\times 10^{-45}$ subnormal / $1.2 \\times 10^{-38}$ normal). `torch.prod(probs)` underflows to exact `0.0`, so `-torch.log(0.0)` returns `inf` and its derivative $-1/0$ produces `NaN` gradients.\n2. **Numerically stable 1-line fix:** Apply $\\log \\prod_i p_i = \\sum_i \\log p_i$:\n```python\nnll = -torch.log(probs).sum()\n```\n*(Clamping with `probs.clamp(min=1e-12)` if exact zeros are possible is a good optional safeguard.)*",
+      question: "A student computes negative log-likelihood for `N = 10,000` i.i.d. predictions `probs` (shape `(10000,)`, each around `0.2`, dtype `float32`):\n```python\nlikelihood = torch.prod(probs)\nnll = -torch.log(likelihood)\n```\nWhen run, `nll` evaluates to `tensor(inf)` and `nll.backward()` produces `NaN` gradients. What causes this, and what is the mathematically equivalent stable fix?",
+      options: [
+        "`torch.prod(probs)` overflows `float32` past `3.4e38`, so `-torch.log(inf)` flips sign; fix with `nll = -torch.log(probs.mean())`.",
+        "`torch.prod(probs)` underflows `float32` to exact `0.0`, so `-torch.log(0.0) = inf`; fix with `nll = -torch.log(probs).sum()`.",
+        "`torch.prod(probs)` is non-differentiable in PyTorch autograd and returns `0.0` in backward; fix with `nll = -torch.prod(torch.log(probs))`."
+      ],
+      answerIndex: 1,
+      explanation: "Multiplying 10,000 probabilities around `0.2` yields $0.2^{10000} \\approx 10^{-6990}$, far below the smallest positive `float32` value ($\\approx 1.4 \\times 10^{-45}$). Consequently, `torch.prod(probs)` underflows to exact `0.0`, making `-torch.log(0.0) = inf` and its derivative $-1/0$ produce `NaN` gradients. Using $\\log \\prod_i p_i = \\sum_i \\log p_i$ gives the exact stable form `nll = -torch.log(probs).sum()`. Option A confuses underflow with overflow and replaces a sum with a mean; Option C falsely claims `torch.prod` is non-differentiable and computes the mathematically wrong product of logs.",
       sourceSection: "## 3. Maximum Likelihood Estimation"
     }
   ]

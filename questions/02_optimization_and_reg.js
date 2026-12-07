@@ -128,15 +128,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "02-q08",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
       topic: "Train, Validation & Test Split Leakage",
       difficulty: "medium",
-      question: "1. State the exact role of the **Training**, **Validation**, and **Test** sets across three criteria: (a) updating weights, (b) selecting hyperparameters/early stopping, and (c) estimating unbiased generalisation.\n2. Suppose you run 50 hyperparameter configurations and pick the model with the highest validation accuracy (`98.4%`). Why does `98.4%` only *partly* reflect true generalisation, even though the validation set was never backpropagated through?",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Split roles**:\n   - **Training**: Weight updates (`Yes`), Hyperparameters (`Partly`), Generalisation (`No`).\n   - **Validation**: Weight updates (`No`), Hyperparameters (`Yes`), Generalisation (`Partly`).\n   - **Test**: Weight updates (`No`), Hyperparameters (`No`), Generalisation (`Yes`, strictly held out).\n2. **Selection bias / leakage**: Choosing the maximum over 50 trials selects configurations that partially overfit the finite validation sample's noise. Thus validation accuracy becomes optimistically biased, requiring a completely untouched **test set** for an unbiased generalisation estimate.",
+      question: "Suppose you evaluate 50 hyperparameter configurations on the validation set and choose the model with the highest validation accuracy (`98.4%`). Why does `98.4%` only *partly* measure true generalisation, even though the validation set was never backpropagated through?",
+      options: [
+        "PyTorch's `DataLoader` leaks gradient statistics from the validation set whenever `train_loader` and `val_loader` share the same normalisation constants.",
+        "Validation sets are smaller than training sets, so their sample accuracy is always deterministically lower than true test-set generalisation performance.",
+        "Selecting the best of 50 trials overfits the hyperparameter choice to validation-set noise, creating an optimistic bias that needs a held-out test set."
+      ],
+      answerIndex: 2,
+      explanation: "Even without gradient updates on validation data, repeatedly evaluating 50 candidate configurations and picking the maximum selects hyperparameters that partially fit random quirks of that finite validation split (selection bias / indirect leakage). Consequently, validation accuracy becomes optimistically biased, and a completely untouched test set is required for an unbiased generalisation estimate. Option A is false (shared normalisation constants are not gradient leakage), and Option B is false (smaller size adds variance, not a deterministic downward bias).",
       sourceSection: "## 2. Parameters and hyperparameters of a network"
     },
     {
@@ -209,15 +213,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "02-q13",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
       topic: "Batch, Mini-Batch & Stochastic Gradient Descent",
       difficulty: "medium",
-      question: "Suppose you train on MNIST's `54,000` training samples:\n1. How many parameter updates (**iterations**) occur per **epoch** under (a) Batch GD, (b) pure SGD, and (c) Mini-batch GD with `batch_size=64` (`drop_last=False`)?\n2. Contrast the three regimes in gradient variance, memory footprint, and update speed.\n3. Why did the Half-moon notebook use full-batch GD (`batch_size=1000`), and why is `torch.optim.SGD` still used for mini-batch GD in PyTorch?",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Iterations per epoch**:\n   - Batch GD: **`1`** update/epoch.\n   - Pure SGD: **`54,000`** updates/epoch.\n   - Mini-batch (`B=64`): $\\lceil 54,000 / 64 \\rceil =$ **`844`** updates/epoch ($64 \\times 843 = 53,952$, plus 1 final batch of `48`).\n2. **Trade-offs**: Batch GD has exact, smooth gradients but huge memory cost and slow updates; pure SGD updates rapidly with minimal memory but suffers high gradient noise and poor GPU utilisation; Mini-batch GD balances low variance with vectorised GPU efficiency.\n3. **Half-moon & PyTorch naming**: Half-moon only had `1,000` 2D points, easily fitting in memory for full-batch GD. `torch.optim.SGD` defines only the update rule; the `DataLoader`'s `batch_size` determines whether it executes pure SGD, mini-batch GD, or full-batch GD.",
+      question: "Training on MNIST's `54,000` samples with `drop_last=False`, how many weight updates occur per epoch under Batch GD, pure SGD, and Mini-batch GD (`batch_size=64`), and how does `torch.optim.SGD` relate to them?",
+      options: [
+        "`1`, `54,000`, and `844` updates/epoch (`64 * 843 + 48`); `torch.optim.SGD` defines only the update rule, while `DataLoader`'s `batch_size` sets the GD regime.",
+        "`1`, `54,000`, and `843` updates/epoch (incomplete tail batches are skipped); `torch.optim.SGD` forces pure SGD unless `momentum > 0` is explicitly enabled.",
+        "`64`, `54,000`, and `844` updates/epoch (`54,000 / 64` rounded up); `torch.optim.SGD` can only run mini-batch GD and cannot perform full-batch gradient descent."
+      ],
+      answerIndex: 0,
+      explanation: "Batch GD performs `1` update per epoch over all `54,000` samples; pure SGD performs `54,000` updates (1 per sample); mini-batch GD with `batch_size=64` and `drop_last=False` performs $\\lceil 54,000 / 64 \\rceil = 844$ updates (`843` full batches of `64` plus `1` final batch of `48`). `torch.optim.SGD` implements the parameter update rule $\\theta \\leftarrow \\theta - \\eta \\nabla_\\theta L$, so passing a full-dataset batch executes Batch GD and passing `batch_size=64` executes mini-batch GD. Option B wrongly drops the final batch and misstates `momentum`; Option C wrongly gives `64` updates for Batch GD and claims `torch.optim.SGD` cannot run full-batch GD.",
       sourceSection: "## 4. Batch, mini-batch, and stochastic gradient descent"
     },
     {
@@ -290,15 +298,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "02-q18",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "shape_trace",
       topic: "Broadcasting Trap & Loss Target Shapes",
       difficulty: "hard",
-      question: "In a binary classifier (`batch_size=1000`), `probs` has shape `(1000, 1)` and binary targets `y` have shape `(1000,)`.\n1. What tensor shape is silently created by `diff = y - probs`, and why does this corrupt the loss without raising an exception?\n2. Write two clean ways to align `y` and `probs` so `diff` has 1,000 element-wise entries.\n3. Contrast the expected target shape & dtype of `nn.CrossEntropyLoss(logits, y)` (for `logits` `(64, 10)`) versus `nn.BCELoss(probs, y)` (for `probs` `(64, 1)`).",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Silent broadcasting**: `(1000,)` and `(1000, 1)` broadcast to **`(1000, 1000)`**, computing all $10^6$ pairwise differences instead of 1,000 matched differences—silently corrupting both the loss value and gradients.\n2. **Two fixes**: Reshape `y` via `y.unsqueeze(1)` (or `y.view(-1, 1)`) to `(1000, 1)`, OR reshape `probs` via `probs.squeeze(1)` to `(1000,)`.\n3. **Loss target expectations**: `nn.CrossEntropyLoss` expects 1D integer (`torch.long`) class indices `y` of shape **`(64,)`**, whereas `nn.BCELoss` expects floating-point (`torch.float32`) targets `y` matching `probs` exactly: **`(64, 1)`**.",
+      question: "In a binary classifier (`batch_size=1000`), `probs` has shape `(1000, 1)` and binary targets `y` have shape `(1000,)`. What happens when evaluating `diff = y - probs`, and how do `CrossEntropyLoss` and `BCELoss` differ in target expectations?",
+      options: [
+        "`diff` raises a `RuntimeError` because `(1000,)` and `(1000, 1)` cannot subtract; both `CrossEntropyLoss` and `BCELoss` expect 1D `torch.long` targets.",
+        "`diff` silently broadcasts to `(1000, 1000)`, corrupting loss/gradients; `CrossEntropyLoss` expects 1D `torch.long` `(B,)` whereas `BCELoss` expects `float32` matching `probs` `(B, 1)`.",
+        "`diff` silently squeezes to `(1000,)`, which is numerically safe; `CrossEntropyLoss` expects one-hot `float32` `(B, C)` whereas `BCELoss` expects 1D `torch.long` `(B,)`."
+      ],
+      answerIndex: 1,
+      explanation: "By NumPy/PyTorch broadcasting rules, `(1000,)` and `(1000, 1)` silently expand to `(1000, 1000)`, computing all $10^6$ pairwise differences instead of 1,000 matched errors (fix via `y.unsqueeze(1)` or `probs.squeeze(1)`). Furthermore, `nn.CrossEntropyLoss(logits, y)` expects 1D integer class indices `torch.long` of shape `(B,)` (for `logits` `(B, C)`), whereas `nn.BCELoss(probs, y)` expects floating-point `torch.float32` targets matching `probs`'s exact shape `(B, 1)`. Option A misses silent broadcasting and conflates loss dtypes; Option C falsely claims broadcasting squeezes safely and reverses the target formats.",
       sourceSection: "## 2.2 Loss functions"
     },
     {
@@ -354,15 +366,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "02-q22",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "param_count",
       topic: "Half-Moon Network With & Without BatchNorm1d",
       difficulty: "hard",
-      question: "1. Calculate the total trainable parameters of the Half-moon `SingleHiddenLayerNetwork(I=2, H1=3, H2=5, O=1)` with `bias=True` on all three `nn.Linear` layers (`2 -> 3 -> 5 -> 1`).\n2. Recompute the total if we insert `nn.BatchNorm1d(3)` after `fc1` and `nn.BatchNorm1d(5)` after `fc2`, while setting `bias=False` on `fc1` and `fc2` (keeping `bias=True` on `fc3`).\n3. Why is `bias=False` standard practice on a `Linear` layer immediately before `BatchNorm1d`?",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Original (`bias=True`)**: $3(2 + 1) + 5(3 + 1) + 1(5 + 1) = 9 + 20 + 6 =$ **`35`** trainable parameters.\n2. **With `BatchNorm1d` (`fc1, fc2` `bias=False`)**:\n   - `Linear(2, 3, bias=False)`: `6`; `BatchNorm1d(3)`: `6`\n   - `Linear(3, 5, bias=False)`: `15`; `BatchNorm1d(5)`: `10`\n   - `Linear(5, 1, bias=True)`: `6`\n   - Total = $6 + 6 + 15 + 10 + 6 =$ **`43`** trainable parameters.\n3. **Why `bias=False` before BatchNorm**: BatchNorm subtracts the mini-batch mean, which completely cancels any constant bias added by the preceding `Linear` layer; BatchNorm's own learnable shift parameter $\\beta$ replaces that bias.",
+      question: "Consider the Half-moon network `2 -> 3 -> 5 -> 1` (`fc1, fc2, fc3`, all `bias=True`). If we insert `nn.BatchNorm1d(3)` after `fc1` and `nn.BatchNorm1d(5)` after `fc2` while setting `bias=False` on `fc1` and `fc2` (keeping `bias=True` on `fc3`), what are the original and modified trainable parameter counts, and why is `bias=False` used before `BatchNorm1d`?",
+      options: [
+        "`35` original and `51` modified; `bias=False` is required only because `BatchNorm1d` raises a `RuntimeError` if the preceding linear layer has a bias term.",
+        "`27` original and `43` modified; `bias=False` prevents `BatchNorm1d` from dividing by zero when computing mini-batch standard deviation during training.",
+        "`35` original and `43` modified; `BatchNorm1d` subtracts the batch mean, cancelling the linear bias and replacing it with learnable $\\beta$."
+      ],
+      answerIndex: 2,
+      explanation: "Original (`bias=True` on all 3 layers): $3(2 + 1) + 5(3 + 1) + 1(5 + 1) = 9 + 20 + 6 = 35$. Modified (`fc1, fc2` `bias=False`, plus `BatchNorm1d(3)` = `6` and `BatchNorm1d(5)` = `10`): $6 + 6 + 15 + 10 + 6 = 43$. Setting `bias=False` immediately before `BatchNorm1d` is standard because mean-subtraction cancels any constant additive shift from the linear layer, making that bias redundant with BatchNorm's own shift $\\beta$. Option A adds the 8 cancelled biases (`43 + 8 = 51`) and invents a `RuntimeError`; Option B omits all biases in the original count (`27`) and misstates why `bias=False` is used.",
       sourceSection: "## 1. Half-moon classifier"
     },
     {
@@ -418,15 +434,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "02-q26",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "debug_code",
       topic: "Test-Set Leakage in Hyperparameter Tuning",
       difficulty: "medium",
-      question: "Inspect the hyperparameter search script below:\n```python\nbest_acc, best_wd = 0.0, None\nfor wd in [0.0, 1e-4, 1e-3, 1e-2]:\n    model = train_model(train_loader, weight_decay=wd)\n    acc = evaluate(model, test_loader)\n    if acc > best_acc:\n        best_acc, best_wd = acc, wd\nprint(f'Unbiased test accuracy: {best_acc:.4f} (wd={best_wd})')\n```\n1. Identify the methodological bug and explain why `best_acc` is no longer an unbiased measure of generalisation.\n2. Describe the exact corrected workflow using `train_loader`, `val_loader`, and `test_loader`.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading Rubric:**\n1. **Bug (Test-set leakage)**: Evaluating every candidate `weight_decay` on `test_loader` uses the test set for model selection. Selecting the maximum over multiple candidates fits the hyperparameter choice to the test set's quirks, making `best_acc` optimistically biased.\n2. **Corrected workflow**: Train on `train_loader`, evaluate each candidate `wd` on a separate **`val_loader`** to pick `best_wd` (and best checkpoint), and evaluate the single final chosen model on **`test_loader` exactly once** at the very end.",
+      question: "Inspect the hyperparameter search loop below:\n```python\nbest_acc, best_wd = 0.0, None\nfor wd in [0.0, 1e-4, 1e-3, 1e-2]:\n    model = train_model(train_loader, weight_decay=wd)\n    acc = evaluate(model, test_loader)\n    if acc > best_acc:\n        best_acc, best_wd = acc, wd\n```\nWhat is the methodological bug, and how should it be corrected?",
+      options: [
+        "Calling `train_model` inside a loop reuses weights from previous `wd` runs; reset the random seed before each iteration while keeping `test_loader`.",
+        "Tuning `wd` on `test_loader` causes test-set leakage and biases `best_acc` optimistically upward; select `best_wd` on `val_loader` and run `test_loader` once at the end.",
+        "Evaluating only four `weight_decay` values biases the search; expand the grid to 50 values on `test_loader` so `best_acc` becomes statistically unbiased."
+      ],
+      answerIndex: 1,
+      explanation: "Using `test_loader` to select `best_wd` turns the test set into a validation set (test-set leakage): choosing the maximum accuracy over multiple candidates fits the hyperparameter choice to the test set's quirks, making `best_acc` optimistically biased. The corrected workflow tunes `wd` on a separate `val_loader` and evaluates the single final chosen model on `test_loader` exactly once at the end. Option A misses the leakage entirely (`train_model` trains fresh models), and Option C worsens test-set overfitting by searching over 50 candidates on `test_loader`.",
       sourceSection: "## 2. Parameters and hyperparameters of a network"
     }
   ]

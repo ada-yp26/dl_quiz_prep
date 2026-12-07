@@ -128,15 +128,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "08-q08",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
       topic: "Alternating Training & JSD",
       difficulty: "hard",
-      question: "Explain (1) the alternating two-step training procedure (`D_train` then `G_train`) in a vanilla GAN, (2) why $D$ must remain slightly ahead of $G$ without becoming overconfident, and (3) what statistical divergence the vanilla GAN min-max objective reduces to at $D^*$ (and why that divergence causes gradient issues when $p_{\\text{data}}$ and $p_G$ do not overlap).",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading rubric:**\n1. **Alternating updates:** Each step updates $D$ on real data (target `1`) and detached fakes $G(z)$ (target `0`) to distinguish $p_{\\text{data}}$ from $p_G$, then updates $G$ by passing fresh $G(z)$ through $D$ with target `1` (backpropagating through $D$ into $G$ while updating only $G$'s weights).\n2. **Balance of $D$ and $G$:** $D$ supplies the gradient signal teaching $G$ how to improve; it must adapt to $G$'s current skill level, but if $D$ separates real and fake with near-100% confidence, its sigmoid saturates and gradients to $G$ vanish.\n3. **Jensen-Shannon Divergence (JSD):** At $D^*$, the min-max objective minimises $\\text{JSD}(p_{\\text{data}} \\Vert{} p_G)$. When $p_{\\text{data}}$ and $p_G$ have disjoint supports (common in high-dimensional image space early in training), JSD saturates at a constant $\\ln 2$ with zero gradient.",
+      question: "In a vanilla GAN, when the Discriminator reaches its theoretical optimum $D^*(x)$, what statistical divergence does the min-max objective reduce to, and why does this cause gradient issues early in training?",
+      options: [
+        "Forward KL divergence $D_{KL}(p_{\\text{data}} \\Vert{} p_G)$, which blows up to $+\\infty$ whenever $p_{\\text{data}}(x) > 0$ and destabilises `G_train` with exploding gradients.",
+        "Jensen-Shannon Divergence $\\text{JSD}(p_{\\text{data}} \\Vert{} p_G)$, which saturates at $\\ln 2$ with zero gradient when $p_{\\text{data}}$ and $p_G$ have disjoint supports.",
+        "Reverse KL divergence $D_{KL}(p_G \\Vert{} p_{\\text{data}})$, which stays smooth on disjoint supports but forces $G$ to average across every digit class into blurry outputs."
+      ],
+      answerIndex: 1,
+      explanation: "At $D^*$, the vanilla GAN min-max objective equals $2\\,\\text{JSD}(p_{\\text{data}} \\Vert{} p_G) - \\ln 4$. Early in training, high-dimensional real and generated manifolds rarely overlap (disjoint supports), causing JSD to saturate at a constant $\\ln 2$ with zero gradient for $G$ if $D$ becomes overconfident. Option A misidentifies both the divergence and gradient behaviour (vanishing, not exploding), and Option C misidentifies the divergence and its effect.",
       sourceSection: "## 3. Formulation and training strategy"
     },
     {
@@ -209,15 +213,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "08-q13",
-      type: "self_check",
+      type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
       topic: "Data Range vs Activation Mismatch",
       difficulty: "hard",
-      question: "Diagnose what happens during GAN training in **each** of these two range mismatches:\n1. Keeping `Normalize(0.5, 0.5)` (real images in `[-1, 1]`) while changing `Generator`'s final activation from `torch.tanh` to `torch.sigmoid`.\n2. Removing `Normalize(0.5, 0.5)` (real images in `[0, 1]`) while keeping `torch.tanh` at the end of `Generator`.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading rubric:**\n1. **Real in `[-1, 1]` + `Sigmoid` in `G` (`(0, 1)`):** Fatal support mismatch—`G` is mathematically incapable of outputting negative pixels (e.g., MNIST's `-1` background). `D` trivially separates real from fake using pixel sign alone (`< 0` vs `> 0`), immediately overpowering `G` (`D_Loss -> 0`) and collapsing training.\n2. **Real in `[0, 1]` + `tanh` in `G` (`(-1, 1)`):** Any negative output from `G` is instantly flagged as fake by `D`; `G` wastes capacity avoiding half of `tanh`'s dynamic range, destabilising and slowing convergence.\n3. **Principle:** The Generator's output activation range must strictly match the normalised support of real data (`tanh` $\\leftrightarrow [-1, 1]$, `sigmoid` $\\leftrightarrow [0, 1]$).",
+      question: "What happens during MNIST GAN training if real images remain normalised to `[-1, 1]` via `Normalize(0.5, 0.5)` while the `Generator`'s final activation is accidentally changed from `torch.tanh` to `torch.sigmoid`?",
+      options: [
+        "Training converges normally after a few epochs because `Discriminator`'s `LeakyReLU(0.2)` and `Dropout(0.3)` layers rescale `[-1, 1]` and `(0, 1)` onto a shared scale.",
+        "`Generator` still matches the `-1` background by driving pre-activations to $-\\infty$, but `BCELoss` in `G_train` outputs `NaN` due to saturated `sigmoid` gradients.",
+        "`Generator` cannot output negative pixels (like MNIST's `-1` background), so `Discriminator` trivially separates real from fake by pixel sign and collapses training."
+      ],
+      answerIndex: 2,
+      explanation: "`torch.sigmoid` is strictly bounded in `(0, 1)`, whereas `Normalize(0.5, 0.5)` maps MNIST's black background to `-1`. Because `G` is mathematically incapable of generating negative pixels, `D` trivially distinguishes real from fake by pixel sign alone, driving `D_Loss -> 0` and starving `G` of useful gradients. Option A is false (`LeakyReLU`/`Dropout` cannot repair a support mismatch), and Option B is false (`sigmoid` approaches `0`, never `-1`).",
       sourceSection: "## 4. Implementation of a simple GAN on MNIST & ## 1. Train a conditional GAN"
     },
     {
@@ -290,15 +298,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "08-q18",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "shape_trace",
       topic: "Concatenation Axis & One-Hot Mismatches",
       difficulty: "hard",
-      question: "In the cGAN `Generator.forward(self, z, label)`, `z` has shape `(64, 128)` and one-hot `label` has shape `(64, 10)`. Explain the **exact error** raised by each mistake:\n1. Writing `torch.cat([z, label], dim=0)` instead of `dim=1`.\n2. Passing raw 1D DataLoader labels `cond` of shape `(64,)` directly into `torch.cat([z, cond], dim=1)` — and what still goes wrong if you fix the rank with `cond.unsqueeze(1)`?",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading rubric:**\n1. **`dim=0` mistake:** `torch.cat` along `dim=0` requires all non-concatenation dimensions (`dim=1`) to match. Because `128 != 10`, PyTorch immediately raises `RuntimeError: Sizes of tensors must match except in dimension 0`.\n2. **Raw 1D `cond` `(64,)`:** `torch.cat` requires all tensors to have the same number of dimensions, so combining 2D `(64, 128)` with 1D `(64,)` raises a `RuntimeError`.\n3. **With `cond.unsqueeze(1)` `(64, 1)`:** `torch.cat` succeeds with shape `(64, 129)`, which immediately crashes `self.fc1 = nn.Linear(138, 256)` (`129 != 138`)—and conceptually, feeding a scalar `0..9` wrongly imposes an artificial ordinal ordering on categorical classes.",
+      question: "In the cGAN `Generator` (`self.fc1 = nn.Linear(138, 256)`), `z` has shape `(64, 128)` and raw integer DataLoader labels `cond` have shape `(64,)`. What happens if you skip one-hot encoding and run `z_cat = torch.cat([z, cond.unsqueeze(1)], dim=1)` followed by `self.fc1(z_cat)`?",
+      options: [
+        "`torch.cat` succeeds with shape `(64, 129)`, then `self.fc1(z_cat)` raises a `RuntimeError` (`129 != 138`)—and scalar `0..9` wrongly imposes ordinality.",
+        "`torch.cat` immediately raises a `RuntimeError` because `cond.unsqueeze(1)` has `int64` dtype and cannot be concatenated with `float32` tensor `z`.",
+        "`torch.cat` broadcasts `cond.unsqueeze(1)` across all `10` class slots to produce `(64, 138)`, so `self.fc1` runs without error but collapses all classes."
+      ],
+      answerIndex: 0,
+      explanation: "`cond.unsqueeze(1)` has shape `(64, 1)`, so concatenating with `(64, 128)` along `dim=1` succeeds and yields `(64, 129)` (PyTorch promotes `int64` + `float32` to `float32`). Passing `(64, 129)` into `Linear(138, 256)` immediately throws a `RuntimeError` (`129 != 138`); conceptually, feeding scalar `0..9` also imposes an artificial ordinal ordering on categorical classes. Option B is false (`torch.cat` promotes dtypes automatically), and Option C is false (`torch.cat` never broadcasts).",
       sourceSection: "## 1. Train a conditional GAN"
     },
     {
@@ -354,15 +366,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "08-q22",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "param_count",
       topic: "Compact cGAN Combined Parameter Count",
       difficulty: "hard",
-      question: "Calculate the exact total trainable parameters across **both** the compact conditional Generator and Discriminator below (with `z_dim=32, img_dim=64, num_classes=4`, default `bias=True` unless explicitly set to `False`), showing step-by-step arithmetic:\n```python\nG = nn.Sequential(\n    nn.Linear(32 + 4, 64), nn.LeakyReLU(0.2),\n    nn.Linear(64, 64), nn.Tanh()\n)\nD = nn.Sequential(\n    nn.Linear(64 + 4, 128, bias=False), nn.LeakyReLU(0.2), nn.Dropout(0.3),\n    nn.Linear(128, 32), nn.LeakyReLU(0.2), nn.Dropout(0.3),\n    nn.Linear(32, 1), nn.Sigmoid()\n)\n```",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading rubric:**\n1. **Generator (`G`):**\n   - `Linear(36, 64, bias=True)`: $36 \\times 64 + 64 = 2,304 + 64 = 2,368$\n   - `Linear(64, 64, bias=True)`: $64 \\times 64 + 64 = 4,096 + 64 = 4,160$\n   - `G` subtotal $= 6,528$\n2. **Discriminator (`D`):**\n   - `Linear(68, 128, bias=False)`: $68 \\times 128 = 8,704$ (no bias)\n   - `Linear(128, 32, bias=True)`: $128 \\times 32 + 32 = 4,096 + 32 = 4,128$\n   - `Linear(32, 1, bias=True)`: $32 \\times 1 + 1 = 33$\n   - `D` subtotal $= 12,865$\n3. `LeakyReLU`, `Dropout`, `Tanh`, `Sigmoid`: `0` params each.\n4. **Combined total:** $6,528 + 12,865 = 19,393$ trainable parameters.",
+      question: "How many total trainable parameters are across **both** the compact conditional Generator and Discriminator below (`z_dim=32, img_dim=64, num_classes=4`, default `bias=True` unless explicitly set to `False`)?\n```python\nG = nn.Sequential(\n    nn.Linear(32 + 4, 64), nn.LeakyReLU(0.2),\n    nn.Linear(64, 64), nn.Tanh()\n)\nD = nn.Sequential(\n    nn.Linear(64 + 4, 128, bias=False), nn.LeakyReLU(0.2), nn.Dropout(0.3),\n    nn.Linear(128, 32), nn.LeakyReLU(0.2), nn.Dropout(0.3),\n    nn.Linear(32, 1), nn.Sigmoid()\n)\n```",
+      options: [
+        "`19,521`",
+        "`19,393`",
+        "`19,232`"
+      ],
+      answerIndex: 1,
+      explanation: "- **Generator (`G`):** `Linear(36, 64)` $= 36 \\times 64 + 64 = 2,368$; `Linear(64, 64)` $= 64 \\times 64 + 64 = 4,160$ (`G` subtotal $= 6,528$).\n- **Discriminator (`D`):** `Linear(68, 128, bias=False)` $= 68 \\times 128 = 8,704$; `Linear(128, 32)` $= 128 \\times 32 + 32 = 4,128$; `Linear(32, 1)` $= 32 \\times 1 + 1 = 33$ (`D` subtotal $= 12,865$).\n- `LeakyReLU`, `Dropout`, `Tanh`, `Sigmoid`: `0` params each.\nCombined total $= 6,528 + 12,865 = 19,393$. Option A misses `bias=False` on `D`'s first layer (`+128`), and Option C omits all `161` bias parameters (`19,232`).",
       sourceSection: "## 1. Train a conditional GAN"
     },
     {
@@ -418,15 +434,19 @@ window.QUIZ_BANK.push({
     },
     {
       id: "08-q26",
-      type: "self_check",
+      type: "mcq",
       category: "code",
       archetype: "debug_code",
       topic: "Mismatched Conditioning Labels in cGAN",
       difficulty: "medium",
-      question: "Spot the bug in the fake-batch section of `cGAN` `D_train` below:\n```python\nc_gen = one_hot(torch.randint(0, 10, (bs, 1))).to(device)\nz = torch.randn(bs, z_dim).to(device)\nx_fake = G(z, c_gen)\n\nc_disc = one_hot(torch.randint(0, 10, (bs, 1))).to(device)\nD_output = D(x_fake.detach(), c_disc)\nD_fake_loss = criterion(D_output, y_fake)\n```\nExplain how sampling an independent `c_disc` breaks conditional training (both in `D_train` and if repeated in `G_train`), and state the fix.",
-      options: [],
-      answerIndex: null,
-      explanation: "**Grading rubric:**\n1. **Impact in `D_train`:** `G` generated `x_fake` conditioned on `c_gen`, yet `D` sees `x_fake` paired with an unrelated label `c_disc` (~90% mismatched). Even if `G` produces realistic digits, `D` can reject fakes merely by detecting label-image mismatch rather than refining its visual realism boundary for matched pairs.\n2. **Impact if repeated in `G_train`:** `G` receives corrupted gradients because `D` penalises `x_fake` for not matching `c_disc` instead of `c_gen`, preventing `G` from learning reliable class control.\n3. **Fix:** Pass the **same** label vector `c_gen` to both `G(z, c_gen)` and `D(x_fake.detach(), c_gen)`.",
+      question: "Spot the bug in the fake-batch section of `cGAN` `D_train` below:\n```python\nc_gen = one_hot(torch.randint(0, 10, (bs, 1))).to(device)\nz = torch.randn(bs, z_dim).to(device)\nx_fake = G(z, c_gen)\n\nc_disc = one_hot(torch.randint(0, 10, (bs, 1))).to(device)\nD_output = D(x_fake.detach(), c_disc)\nD_fake_loss = criterion(D_output, y_fake)\n```\nHow does sampling a separate `c_disc` break conditional training, and what is the fix?",
+      options: [
+        "`c_disc` blocks `D_fake_loss.backward()` from updating `D`'s label weights because `c_disc` is disconnected from `G`'s graph; fix by removing `.detach()` on `x_fake`.",
+        "`c_disc` doubles the effective batch size evaluated by `D`, making `D_fake_loss` outweigh `D_real_loss` by `2x`; fix by scaling `D_fake_loss` by `0.5`.",
+        "`D` sees ~90% label-mismatched fake pairs and can reject fakes by mismatch alone instead of visual realism; fix by passing `c_gen` into `D(x_fake.detach(), c_gen)`."
+      ],
+      answerIndex: 2,
+      explanation: "`G` generated `x_fake` conditioned on `c_gen`, yet `D` evaluates `x_fake` with an unrelated label `c_disc` (~90% mismatched), letting `D` reject fakes via label mismatch rather than refining its visual realism boundary for matched pairs (and if repeated in `G_train`, `G` receives corrupted class gradients). Passing the same `c_gen` to both `G` and `D` fixes this. Option A is false (`D` still updates its label weights, and removing `.detach()` introduces a graph bug), and Option B is false (batch size is unchanged).",
       sourceSection: "## 1. Train a conditional GAN"
     }
   ]
