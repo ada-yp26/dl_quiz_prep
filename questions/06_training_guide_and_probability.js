@@ -14,7 +14,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Generative Model Family Trade-Offs",
       difficulty: "medium",
-      question: "Comparing VAEs, GANs, and Diffusion Models as summarised in the Training Guide, which statement accurately pairs a generative family with its core trade-off?",
+      question: "Comparing Variational Autoencoders (VAEs), Generative Adversarial Networks (GANs), and Diffusion Models, which statement accurately pairs a generative model family with its core trade-off?",
       options: [
         "Diffusion Models achieve sharp samples, stable training, and lower mode collapse at the cost of slow multi-step iterative sampling at inference time.",
         "Variational Autoencoders (VAEs) achieve the sharpest samples and strongest mode coverage, at the cost of unstable adversarial min-max training dynamics.",
@@ -150,7 +150,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Single-Batch Overfit Sanity Check",
       difficulty: "medium",
-      question: "Following the Training Guide, you attempt to train a newly coded neural network on **one single mini-batch** of 16 examples for 200 gradient steps, but the training loss stays flat near random-chance level. What is the correct immediate diagnosis?",
+      question: "As a debugging sanity check, you attempt to train a newly implemented neural network on **one single mini-batch** of 16 examples for 200 gradient steps, but the training loss stays flat near random-chance level. What is the correct immediate diagnosis?",
       options: [
         "The model is suffering from high variance due to the tiny 16-sample dataset; you should add `Dropout(0.5)` and weight decay before running on the full training set.",
         "There is almost certainly a silent bug in the model, loss wiring, labels, or optimisation loop; debug and pass this sanity check before scaling up.",
@@ -167,14 +167,14 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Diagnosing Underfitting & Scaling Capacity",
       difficulty: "medium",
-      question: "Your baseline model exhibits high training loss and high validation loss (clear underfitting) even after tuning the learning rate and extending training epochs. According to the Training Guide, which intervention is the **most effective** next step?",
+      question: "A neural network exhibits both high training loss and high validation loss (clear underfitting) even after tuning the learning rate and training for more epochs. Which intervention is generally the **most effective** next step?",
       options: [
         "Increase the mini-batch size from `64` to `4096` so each gradient update has lower variance and can descend cleanly into deeper loss minima.",
         "Enable `Dropout(0.3)` and stronger data augmentation so the network is forced to extract more generalisable features from the training set.",
         "Increase capacity by **adding more layers** (depth), which generally outperforms widening existing layers with extra neurons or channels."
       ],
       answerIndex: 2,
-      explanation: "Once epochs and learning rate are ruled out, resolving underfitting requires greater model capacity—and the Training Guide specifically highlights that **adding layers beats adding neurons/channels** because deeper networks compose hierarchical representations more efficiently. Option A does not add capacity (and huge batch sizes can destabilise training); Option B adds regularisation, which worsens underfitting.",
+      explanation: "Once epochs and learning rate are ruled out, resolving underfitting requires greater model capacity—and in deep learning practice, **adding layers beats adding neurons/channels** because deeper networks compose hierarchical representations more efficiently. Option A does not add capacity (and huge batch sizes can destabilise training); Option B adds regularisation, which worsens underfitting.",
       sourceSection: "## 2. A design and training guide"
     },
     {
@@ -184,14 +184,14 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "LR Finder, Batch Size & Oscillating Curves",
       difficulty: "hard",
-      question: "During bootstrapping, how does the Training Guide advise selecting an initial learning rate and diagnosing an **erratic, oscillating** training loss curve?",
+      question: "When bootstrapping a new neural network with Adam, what is standard best practice for selecting an initial learning rate and diagnosing an **erratic, oscillating** training loss curve?",
       options: [
         "Sweep LR from `1e-6` (×10) until divergence and pick the last stable value; if erratic, lower LR, tune batch size, or regularise—one change at a time.",
         "Fix Adam's learning rate at `1e-1` and increase batch size up to `8192` on the validation set until oscillations vanish, while simultaneously toggling Dropout and BatchNorm.",
         "Start at `lr=1.0` and halve it whenever validation accuracy drops, keeping `batch_size=1` throughout so every sample provides an unbiased single-step gradient."
       ],
       answerIndex: 0,
-      explanation: "The Training Guide recommends bootstrapping with Adam and a coarse `1e-6` ×10 LR sweep until divergence, selecting the last stable value. Batch sizes in `32–512` mainly govern training speed (whereas huge batches can destabilise optimisation), and when curves oscillate you should lower LR, adjust batch size, or add regularisation—strictly testing **one change at a time** to isolate causality. Options B and C violate these principles.",
+      explanation: "Standard practice is bootstrapping with Adam and a coarse `1e-6` ×10 LR sweep until divergence, selecting the last stable value. Batch sizes in `32–512` mainly govern training speed (whereas huge batches can destabilise optimisation), and when curves oscillate you should lower LR, adjust batch size, or add regularisation—strictly testing **one change at a time** to isolate causality. Options B and C violate these principles.",
       sourceSection: "## 2. A design and training guide"
     },
     {
@@ -201,7 +201,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Overfitting Workflow & Per-Layer Gradient Norms",
       difficulty: "hard",
-      question: "According to the Training Guide, why should you **overfit first, then regularise**, and what does plotting per-layer gradient norms (`p.grad.norm()`) reveal if earlier layers decay exponentially toward `0`?",
+      question: "In systematic deep learning debugging, why is it recommended to **overfit first, then regularise**, and what does plotting per-layer gradient norms (`p.grad.norm()`) reveal if earlier layers decay exponentially toward `0`?",
       options: [
         "Overfitting first proves regularisation is unnecessary on the full dataset, and decaying early-layer norms indicate exploding gradients fixed by raising the learning rate.",
         "Overfitting first verifies a bug-free pipeline and sufficient capacity before adding regularisers, and decaying early-layer norms diagnose vanishing gradients (fixed via ReLU, norm layers, or skips).",
@@ -320,7 +320,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "Deeper FFN Capacity Scaling Parameter Count",
       difficulty: "medium",
-      question: "To resolve underfitting, you deepen your baseline FFN to two hidden layers (all `nn.Linear` layers use default `bias=True`):\n```python\nnet = nn.Sequential(\n    nn.Linear(64, 128),\n    nn.ReLU(),\n    nn.Linear(128, 128),\n    nn.ReLU(),\n    nn.Linear(128, 10)\n)\n```\nHow many total trainable parameters does `net` contain?",
+      question: "To resolve underfitting, a feedforward neural network (FFN) is deepened to two hidden layers (all `nn.Linear` layers use default `bias=True`):\n```python\nnet = nn.Sequential(\n    nn.Linear(64, 128),\n    nn.ReLU(),\n    nn.Linear(128, 128),\n    nn.ReLU(),\n    nn.Linear(128, 10)\n)\n```\nHow many total trainable parameters does `net` contain?",
       options: [
         "`26,122`",
         "`25,856`",
@@ -422,7 +422,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Missing zero_grad() in Single-Batch Overfit Check",
       difficulty: "medium",
-      question: "A student runs the Training Guide's single-batch overfit sanity check:\n```python\nX_batch, y_batch = next(iter(train_loader))\nfor step in range(300):\n    preds = model(X_batch)\n    loss = criterion(preds, y_batch)\n    loss.backward()\n    optimizer.step()\n```\nWhy does the training loss oscillate wildly or diverge instead of smoothly approaching zero?",
+      question: "A student runs a single-batch overfit sanity check on a newly implemented model:\n```python\nX_batch, y_batch = next(iter(train_loader))\nfor step in range(300):\n    preds = model(X_batch)\n    loss = criterion(preds, y_batch)\n    loss.backward()\n    optimizer.step()\n```\nWhy does the training loss oscillate wildly or diverge instead of smoothly approaching zero?",
       options: [
         "Fetching `X_batch, y_batch` once outside the loop frees the autograd graph after step 0, causing `loss.backward()` to reuse stale activations from the first iteration.",
         "Calling `loss.backward()` before `optimizer.step()` updates parameters using the previous step's momentum buffer rather than the current batch's gradients.",

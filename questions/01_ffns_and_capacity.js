@@ -65,7 +65,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Data Standardisation & Stratified Splits",
       difficulty: "medium",
-      question: "In the MNIST baseline workflow, inputs are standardised via `(X / 255.0 - 0.1307) / 0.3081` and split with `StratifiedShuffleSplit(test_size=0.1)`. What do these two steps accomplish?",
+      question: "When preprocessing 8-bit grayscale MNIST images (`[0, 255]`, dataset mean `0.1307`, std `0.3081`), inputs are standardised via `(X / 255.0 - 0.1307) / 0.3081` and split with `StratifiedShuffleSplit(test_size=0.1)`. What do these two steps accomplish?",
       options: [
         "Standardisation centres features near zero mean and unit variance to speed convergence, while stratification preserves class proportions across splits.",
         "Standardisation bounds pixel intensities strictly inside $[0, 1]$ to match Sigmoid outputs, while stratification oversamples harder digits so every class has equal batch frequency.",
@@ -82,7 +82,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Logistic Regression Equivalence",
       difficulty: "medium",
-      question: "On the 2D Spiral dataset, why can a network with **zero hidden layers** and a **Sigmoid** output activation never separate the two spirals, regardless of learning rate or number of epochs?",
+      question: "On a 2D two-class Spiral classification task with raw coordinates $(x_1, x_2)$ as inputs, why can a neural network with **zero hidden layers** and a **Sigmoid** output activation never separate the two intertwined spirals, regardless of learning rate or number of epochs?",
       options: [
         "Because Sigmoid outputs lie strictly inside $(0, 1)$, preventing the weight updates from ever reversing sign once the decision boundary passes through the origin.",
         "Because without hidden layers the model is equivalent to logistic regression, and applying monotonic Sigmoid to $w_1 x_1 + w_2 x_2 + b$ still yields only a linear boundary.",
@@ -99,7 +99,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Sigmoid Saturation vs ReLU",
       difficulty: "hard",
-      question: "Why does switching hidden-layer activations from `Sigmoid` to `ReLU` dramatically accelerate convergence in a 3-hidden-layer FFN on the Spiral dataset?",
+      question: "Why does switching hidden-layer activations from `Sigmoid` to `ReLU` dramatically accelerate convergence in a 3-hidden-layer feed-forward network trained on a 2D non-linear classification task (such as intertwined spirals)?",
       options: [
         "`ReLU` maintains a strictly positive derivative for every real input, preventing any neuron from ever receiving a zero gradient during backpropagation.",
         "`Sigmoid` maps inputs into $(0, 1)$ which causes forward activations to explode exponentially across layers, whereas `ReLU` normalises layer outputs to unit variance.",
@@ -116,7 +116,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Feature Engineering vs Overfitting",
       difficulty: "hard",
-      question: "Feeding 7 engineered features ($x_1, x_2, x_1^2, x_2^2, x_1 x_2, \\sin x_1, \\sin x_2$) instead of raw $(x_1, x_2)$ into the 3-hidden-layer Spiral ReLU network cuts convergence from ~3400 epochs to <200 epochs, yet test loss rises to ~$4\\times$ training loss. Why?",
+      question: "Feeding 7 engineered features ($x_1, x_2, x_1^2, x_2^2, x_1 x_2, \\sin x_1, \\sin x_2$) instead of raw $(x_1, x_2)$ into a 3-hidden-layer `ReLU` FFN (8 units per hidden layer, trained on 350 noisy 2D spiral points) cuts convergence from ~3400 epochs to <200 epochs, yet test loss rises to ~$4\\times$ training loss. Why?",
       options: [
         "Pre-computed non-linear basis features make the spiral easier to separate early, but the higher input dimension adds parameters and lets the model fit training noise.",
         "Periodic features like $\\sin x_1$ force ReLU units into their negative region half the time, causing early convergence to a high-bias underfitted local minimum.",
@@ -131,9 +131,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
-      topic: "Capacity vs Generalisation in simpleFFN",
+      topic: "Capacity vs Generalisation in Shallow vs Deep FFNs",
       difficulty: "hard",
-      question: "In the afternoon MNIST exercise, simplifying `simpleFFN` (`bias=False`, `Sigmoid` activations) from two hidden layers `(200, 50)` (`167,300` params) to one hidden layer `(128,)` (`101,632` params) improved validation accuracy (`0.935` $\\to$ `0.944`) and test accuracy (`0.9374` $\\to$ `0.9449`). Which explanation best accounts for this result?",
+      question: "When training a 10-class MNIST FFN (`784` flattened pixel inputs, `bias=False`, `Sigmoid` activations, 30 epochs), simplifying the architecture from two hidden layers (`784 -> 200 -> 50 -> 10`, `167,300` parameters) to a single hidden layer (`784 -> 128 -> 10`, `101,632` parameters) improves validation accuracy (`0.935` $\\to$ `0.944`) and test accuracy (`0.9374` $\\to$ `0.9449`). Which explanation best accounts for this result?",
       options: [
         "Two hidden layers exceed MNIST's intrinsic rank of 128, so the `200 -> 50` bottleneck permanently discards discriminative pixel features before the output layer.",
         "Removing one saturating `Sigmoid` layer eases vanishing gradients while dropping excess parameters (`167,300` $\\to$ `101,632`) improves generalisation.",
@@ -150,7 +150,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Output Activation Before CrossEntropyLoss",
       difficulty: "hard",
-      question: "The morning `simpleFFN` reaches ~94% MNIST accuracy, yet its `nn.CrossEntropyLoss()` stalls at `1.526` (train) and `1.528` (val) instead of approaching `0.1`. What explains this high loss floor?",
+      question: "A 10-class MNIST classifier (`batch_size=64`, `SGD(lr=1e-2, momentum=0.9)`) is defined as:\n```python\nmodel = nn.Sequential(\n    nn.Linear(784, 200, bias=False), nn.Sigmoid(),\n    nn.Linear(200, 50,  bias=False), nn.Sigmoid(),\n    nn.Linear(50,  10,  bias=False), nn.Sigmoid()\n)\n```\nIt reaches ~94% MNIST accuracy, yet its `nn.CrossEntropyLoss()` stalls at `1.526` (train) and `1.528` (val) instead of approaching `0.1`. What explains this high loss floor?",
       options: [
         "Using `bias=False` on the final `Linear(50, 10)` layer constrains the logits to sum to zero, placing a theoretical lower bound near $\\ln(5) \\approx 1.61$ on Cross-Entropy loss.",
         "Applying `nn.Sigmoid()` before `nn.CrossEntropyLoss()` bounds logits to $(0, 1)$, capping post-Softmax confidence near $0.232$ and flooring loss near $1.46$.",
@@ -167,7 +167,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Confusion Matrix Diagnosis",
       difficulty: "medium",
-      question: "On the MNIST test set, `simpleFFN` reaches `93.74%` overall accuracy, while the confusion matrix shows digit `1` has `98.6%` recall, digit `5` has `88.9%` recall (often predicted as `3`), and digit `9` has `89.7%` recall (often predicted as `4`). What does this diagnose?",
+      question: "On the 10-class MNIST test set (split from the training data using `StratifiedShuffleSplit`), a fully connected FFN trained on flattened `28 x 28` pixel vectors reaches `93.74%` overall accuracy, while the confusion matrix shows digit `1` has `98.6%` recall, digit `5` has `88.9%` recall (often predicted as `3`), and digit `9` has `89.7%` recall (often predicted as `4`). What does this diagnose?",
       options: [
         "Severe class imbalance in MNIST caused digits `5` and `9` to appear far less frequently during training than digits `0` and `1`, biasing gradient updates against them.",
         "Using `StratifiedShuffleSplit` placed a disproportionately noisy subset of digits `5` and `9` into the validation split, reducing the effective training data for those two classes.",
@@ -184,7 +184,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Batch Size & Gradient Variance",
       difficulty: "medium",
-      question: "On the 3-hidden-layer ReLU Spiral network, reducing `batch_size` from `30` (`test loss 0.004`) to `1` causes the training loss curve to spike sharply upward even after reaching a low value. Why?",
+      question: "When training a 3-hidden-layer `ReLU` FFN on a 2D Spiral classification dataset, reducing `batch_size` from `30` (final test loss `0.004`) to `1` causes the training loss curve to spike sharply upward even after reaching a low value. Why?",
       options: [
         "With `batch_size=1`, each update follows a single sample's high-variance gradient that can point away from the dataset minimum, whereas `batch_size=30` averages out per-sample noise.",
         "With `batch_size=1`, PyTorch scales the loss by `1 / N` instead of `1 / B`, making each step $30\\times$ too small to remain inside a narrow valley.",
@@ -201,7 +201,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Random Initialisation & Label Noise",
       difficulty: "hard",
-      question: "Two runs of the identical Spiral FFN with the same hyperparameters converge to different final test losses. Separately, setting data noise to `50` widens the train–test loss gap. What explains both observations?",
+      question: "Two training runs of an identical 3-hidden-layer `ReLU` FFN on a 2D Spiral dataset with the same hyperparameters (but different random seeds) converge to different final test losses. Separately, increasing the synthetic input noise level from `0` to `50` widens the train–test loss gap. What explains both observations?",
       options: [
         "Random initialisation only alters convergence speed toward the same unique minimum, while high data noise increases model bias by preventing the network from fitting the training set.",
         "Random initialisation starts gradient descent at different basins of a non-convex loss surface, while high data noise causes a high-capacity model to fit random training fluctuations (variance).",
@@ -218,7 +218,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Diagnosing Underfitting, Good Fit & Overfitting on Spiral",
       difficulty: "medium",
-      question: "Consider three `ReLU` models trained on the Spiral dataset (`350` train / `150` test, `lr=0.03`, `batch_size=10`):\n- **Model A** (1 hidden layer $\\times$ 8, 2 raw inputs): High train and test loss even after 3500 epochs.\n- **Model B** (2 hidden layers $\\times$ 8, 2 raw inputs): Train loss `0.019`, test loss `0.050`, both falling together.\n- **Model C** (3 hidden layers $\\times$ 8, 7 engineered inputs): Converges in <200 epochs, test loss ~$4\\times$ train loss.\n\nWhich diagnosis and primary remedy pairing is most accurate?",
+      question: "Consider three `ReLU` models trained on a 2D two-class Spiral dataset (`350` train / `150` test, `lr=0.03`, `batch_size=10`):\n- **Model A** (1 hidden layer $\\times$ 8, 2 raw inputs): High train and test loss even after 3500 epochs.\n- **Model B** (2 hidden layers $\\times$ 8, 2 raw inputs): Train loss `0.019`, test loss `0.050`, both falling together.\n- **Model C** (3 hidden layers $\\times$ 8, 7 engineered inputs): Converges in <200 epochs, test loss ~$4\\times$ train loss.\n\nWhich diagnosis and primary remedy pairing is most accurate?",
       options: [
         "Model A suffers from high variance (add $L_2$ regularisation); Model B is well-generalised; Model C suffers from high bias (add more hidden layers).",
         "Model A is underfitting due to `lr=0.03` being too large (lower `lr`); Model B is overfitting (`0.050 > 0.019`); Model C is optimal because it converges fastest.",
@@ -252,7 +252,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "Higher-Rank Inputs to nn.Linear",
       difficulty: "hard",
-      question: "A 3D tensor `x = torch.randn(4, 3, 784)` is passed through `simpleFFN` (`Linear(784, 200) -> Sigmoid -> Linear(200, 50) -> Sigmoid -> Linear(50, 10)`), and then averaged over `dim=1`:\n```python\nout = model(x)\npooled = out.mean(dim=1)\n```\nWhat are the exact shapes of `out` and `pooled`?",
+      question: "A 3D tensor `x = torch.randn(4, 3, 784)` is passed through a feed-forward network `model` (`Linear(784, 200) -> Sigmoid -> Linear(200, 50) -> Sigmoid -> Linear(50, 10)`), and then averaged over `dim=1`:\n```python\nout = model(x)\npooled = out.mean(dim=1)\n```\nWhat are the exact shapes of `out` and `pooled`?",
       options: [
         "`out`: `(4, 3, 10)`, `pooled`: `(4, 10)`",
         "`out`: `(12, 10)`, `pooled`: `(12,)`",
@@ -286,7 +286,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "Final Incomplete Batch & Argmax Shape",
       difficulty: "hard",
-      question: "The MNIST validation set has `6,000` images loaded with `DataLoader(..., batch_size=64, drop_last=False)`. On the **final (94th) mini-batch**, `X` is flattened and passed through `simpleFFN(num_hidden=(128,))` (10 classes), followed by `preds = torch.argmax(logits, dim=1)`. What are the shapes of `X`, `logits`, and `preds`?",
+      question: "An MNIST validation set of `6,000` grayscale images (`28 x 28` each) is loaded with `DataLoader(..., batch_size=64, drop_last=False)`. On the **final (94th) mini-batch**, `X` is flattened to `784` features and passed through a 10-class FFN (`Linear(784, 128) -> Sigmoid -> Linear(128, 10)`), followed by `preds = torch.argmax(logits, dim=1)`. What are the shapes of `X`, `logits`, and `preds`?",
       options: [
         "`X`: `(64, 28, 28)`, `logits`: `(64, 10)`, `preds`: `(64,)`",
         "`X`: `(48, 28, 28)`, `logits`: `(48, 10)`, `preds`: `(48, 1)`",
@@ -318,9 +318,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "code",
       archetype: "param_count",
-      topic: "Mixed Bias simpleFFN Parameter Count",
+      topic: "Mixed Bias FFN Parameter Count",
       difficulty: "medium",
-      question: "How many trainable parameters does the following modified `simpleFFN` contain?\n```python\nnn.Sequential(\n    nn.Linear(784, 200, bias=False), nn.Sigmoid(),\n    nn.Linear(200, 50,  bias=True),  nn.Sigmoid(),\n    nn.Linear(50,  10,  bias=False), nn.Sigmoid()\n)\n```",
+      question: "How many trainable parameters does the following feed-forward network contain?\n```python\nnn.Sequential(\n    nn.Linear(784, 200, bias=False), nn.Sigmoid(),\n    nn.Linear(200, 50,  bias=True),  nn.Sigmoid(),\n    nn.Linear(50,  10,  bias=False), nn.Sigmoid()\n)\n```",
       options: [
         "`167,350`",
         "`167,300`",
@@ -352,9 +352,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "code",
       archetype: "param_count",
-      topic: "Parameter Reduction Across simpleFFN Variants",
+      topic: "Parameter Reduction Across FFN Variants",
       difficulty: "hard",
-      question: "Compare two MNIST `simpleFFN` variants with `Sigmoid` activations:\n- **Model A**: `784 -> 200 -> 50 -> 10` with `bias=True` on all `nn.Linear` layers.\n- **Model B**: `784 -> 128 -> 10` with `bias=False` on all `nn.Linear` layers.\n\nExactly how many fewer trainable parameters does **Model B** have compared to **Model A**?",
+      question: "Compare two 10-class MNIST FFN architectures with `Sigmoid` activations:\n- **Model A**: `784 -> 200 -> 50 -> 10` with `bias=True` on all `nn.Linear` layers.\n- **Model B**: `784 -> 128 -> 10` with `bias=False` on all `nn.Linear` layers.\n\nExactly how many fewer trainable parameters does **Model B** have compared to **Model A**?",
       options: [
         "`65,668`",
         "`65,790`",
@@ -386,9 +386,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "code",
       archetype: "debug_code",
-      topic: "Single-Element Tuple Bug in simpleFFN",
+      topic: "Single-Element Tuple Bug in FFN Constructor",
       difficulty: "medium",
-      question: "In `simpleFFN.__init__`, the code executes `self.len_hidden = len(num_hidden)`. A student instantiates `model = simpleFFN(num_hidden=(128))`. What actually happens?",
+      question: "Consider a configurable FFN class whose constructor expects a tuple of hidden-layer widths:\n```python\nclass FFN(nn.Module):\n    def __init__(self, num_hidden=(200, 50)):\n        super().__init__()\n        self.len_hidden = len(num_hidden)\n```\nA student instantiates `model = FFN(num_hidden=(128))`. What actually happens?",
       options: [
         "Python parses `(128)` as an `int`, raising `TypeError: object of type 'int' has no len()`; a 1-tuple requires a trailing comma `(128,)`.",
         "Python parses `(128)` as a 1-element tuple so `len(num_hidden)` returns `1`, but indexing `num_hidden[0]` fails inside PyTorch's `nn.ModuleList`.",

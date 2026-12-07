@@ -150,7 +150,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Rising Validation Loss With Flat Validation Accuracy",
       difficulty: "hard",
-      question: "In the MNIST `Mish` FFN (`200, 50, 200`), training accuracy reaches `1.000` (loss `0.000`), validation accuracy stays flat at `0.982`, yet **validation loss rises from `0.081` to `0.125`**. What causes validation loss to climb while validation accuracy remains constant?",
+      question: "A 10-class MNIST FFN (`784 -> 200 -> 50 -> 200 -> 10` with `Mish` hidden activations and `nn.CrossEntropyLoss()`) is trained for 30 epochs. By epoch 30, training accuracy reaches `1.000` (loss `0.000`), validation accuracy stays flat at `0.982`, yet **validation loss rises from `0.081` to `0.125`**. What causes validation loss to climb while validation accuracy remains constant?",
       options: [
         "Because `Mish` saturates for large positive logits, the network stops updating weights on correctly classified digits and slowly drifts on mini-batch noise.",
         "Overfitting drives logits higher, making predictions increasingly overconfident on the ~1.8% misclassified validation samples where $-\\log p$ grows steeply.",
@@ -167,7 +167,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Over-Regularisation & Bias-Variance Trade-off",
       difficulty: "hard",
-      question: "Adding `weight_decay=0.01` to the MNIST `Mish` FFN shrinks the train–val accuracy gap (`0.966` train vs `0.959` val), but peak validation accuracy drops from `0.982` (unregularised) to `0.966` (val loss `0.141`). What is the best diagnosis and next step?",
+      question: "Adding `weight_decay=0.01` to a 10-class MNIST FFN (`784 -> 200 -> 50 -> 200 -> 10`, `Mish` activations, `nn.CrossEntropyLoss()`) shrinks the train–val accuracy gap (`0.966` train vs `0.959` val, compared with `1.000` train vs `0.982` val unregularised), but peak validation accuracy drops from `0.982` to `0.966` (val loss `0.141`). What is the best diagnosis and next step?",
       options: [
         "The model is still overfitting because a `0.007` train–val gap remains; increase `weight_decay` to `0.1` until training and validation accuracies match exactly.",
         "Weight decay only slows optimisation without changing capacity; keep `weight_decay=0.01` and train for 100 more epochs to recover `0.982` validation accuracy.",
@@ -184,7 +184,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Initial Loss Sanity Checks (BCE & CE)",
       difficulty: "medium",
-      question: "At epoch 0 of the balanced Half-moon binary classifier, the untrained model reports accuracy `0.50` and BCE loss `0.69`. For a balanced 10-class MNIST classifier, what initial Cross-Entropy loss plays the analogous sanity-check role, and why?",
+      question: "At epoch 0 of a balanced binary classifier (`Sigmoid` output, `BCELoss`), an untrained network with small random weights reports accuracy `0.50` and BCE loss `0.69`. For a balanced 10-class classifier trained with `nn.CrossEntropyLoss()`, what initial loss plays the analogous sanity-check role, and why?",
       options: [
         "Roughly $-\\ln(0.1) \\approx 2.30$, because unbiased random logits yield uniform post-Softmax probabilities $p_j \\approx 1/M$ (just as $-\\ln(0.5) \\approx 0.693$ for $M=2$).",
         "Roughly $0.90$, because random guessing on 10 balanced classes yields $10\\%$ accuracy and Cross-Entropy equals $1 - \\text{accuracy}$ at initialisation.",
@@ -218,7 +218,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Batch, Mini-Batch & Stochastic Gradient Descent",
       difficulty: "medium",
-      question: "Training on MNIST's `54,000` samples with `drop_last=False`, how many weight updates occur per epoch under Batch GD, pure SGD, and Mini-batch GD (`batch_size=64`), and how does `torch.optim.SGD` relate to them?",
+      question: "Training on a `54,000`-sample MNIST training split with `drop_last=False`, how many weight updates occur per epoch under Batch GD, pure SGD, and Mini-batch GD (`batch_size=64`), and how does `torch.optim.SGD` relate to them?",
       options: [
         "`1`, `54,000`, and `844` updates/epoch (`64 * 843 + 48`); `torch.optim.SGD` defines only the update rule, while `DataLoader`'s `batch_size` sets the GD regime.",
         "`1`, `54,000`, and `843` updates/epoch (incomplete tail batches are skipped); `torch.optim.SGD` forces pure SGD unless `momentum > 0` is explicitly enabled.",
@@ -233,9 +233,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "code",
       archetype: "shape_trace",
-      topic: "Half-Moon Forward Pass & Target Alignment",
+      topic: "Binary Classifier Forward Pass & Target Alignment",
       difficulty: "medium",
-      question: "In the Half-moon classifier, `X` has shape `(1000, 2)` and binary labels `y` have shape `(1000,)`. Trace:\n```python\na1 = torch.sigmoid(nn.Linear(2, 3)(X))\na2 = torch.sigmoid(nn.Linear(3, 5)(a1))\na3 = torch.sigmoid(nn.Linear(5, 1)(a2))\ny_col = y.unsqueeze(1)\n```\nWhat are the exact shapes of `a2`, `a3`, and `y_col`?",
+      question: "In a 2D binary classification network, input tensor `X` has shape `(1000, 2)` and binary labels `y` have shape `(1000,)`. Trace:\n```python\na1 = torch.sigmoid(nn.Linear(2, 3)(X))\na2 = torch.sigmoid(nn.Linear(3, 5)(a1))\na3 = torch.sigmoid(nn.Linear(5, 1)(a2))\ny_col = y.unsqueeze(1)\n```\nWhat are the exact shapes of `a2`, `a3`, and `y_col`?",
       options: [
         "`a2`: `(1000, 3)`, `a3`: `(1000, 5)`, `y_col`: `(1, 1000)`",
         "`a2`: `(1000, 5)`, `a3`: `(1000,)`, `y_col`: `(1000, 1)`",
@@ -320,7 +320,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "3-Hidden-Layer Mish FFN Parameters (bias=False)",
       difficulty: "medium",
-      question: "How many trainable parameters does the morning exercise `simpleFFN(num_hidden=(200, 50, 200), bias=False, activation=nn.Mish)` contain for MNIST (`784` inputs, `10` outputs)?",
+      question: "How many trainable parameters does a feed-forward network with architecture `784 -> 200 -> 50 -> 200 -> 10` (`nn.Linear` with `bias=False` on every layer and `nn.Mish()` hidden activations) contain?",
       options: [
         "`178,800`",
         "`179,260`",
@@ -354,7 +354,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "Mixed bias=True/False MNIST FFN",
       difficulty: "medium",
-      question: "In the `L2 regularisation on MNIST` notebook, `simpleFFN` (`784 -> 200 -> 50 -> 200 -> 10`) uses `bias=True` on all three hidden `nn.Linear` layers and `bias=False` on the final output layer (`200 -> 10`), with `Mish` activations. How many trainable parameters does it have?",
+      question: "A 10-class MNIST feed-forward network with architecture `784 -> 200 -> 50 -> 200 -> 10` uses `bias=True` on all three hidden `nn.Linear` layers and `bias=False` on the final output layer (`200 -> 10`), with `Mish` activations. How many trainable parameters does it have?",
       options: [
         "`178,800`",
         "`179,260`",
@@ -369,9 +369,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "code",
       archetype: "param_count",
-      topic: "Half-Moon Network With & Without BatchNorm1d",
+      topic: "Binary FFN With & Without BatchNorm1d",
       difficulty: "hard",
-      question: "Consider the Half-moon network `2 -> 3 -> 5 -> 1` (`fc1, fc2, fc3`, all `bias=True`). If we insert `nn.BatchNorm1d(3)` after `fc1` and `nn.BatchNorm1d(5)` after `fc2` while setting `bias=False` on `fc1` and `fc2` (keeping `bias=True` on `fc3`), what are the original and modified trainable parameter counts, and why is `bias=False` used before `BatchNorm1d`?",
+      question: "Consider a binary classification FFN with `nn.Linear` layers `2 -> 3 -> 5 -> 1` (`fc1, fc2, fc3`, all `bias=True`). If we insert `nn.BatchNorm1d(3)` after `fc1` and `nn.BatchNorm1d(5)` after `fc2` (each `BatchNorm1d(C)` has `2 * C` trainable affine parameters $\\gamma, \\beta$) while setting `bias=False` on `fc1` and `fc2` (keeping `bias=True` on `fc3`), what are the original and modified trainable parameter counts, and why is `bias=False` used before `BatchNorm1d`?",
       options: [
         "`35` original and `51` modified; `bias=False` is required only because `BatchNorm1d` raises a `RuntimeError` if the preceding linear layer has a bias term.",
         "`27` original and `43` modified; `bias=False` prevents `BatchNorm1d` from dividing by zero when computing mini-batch standard deviation during training.",
@@ -405,7 +405,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "IEEE-754 NaN in Manual BCE Loss",
       difficulty: "hard",
-      question: "In the Half-moon classifier, a student implements Binary Cross-Entropy manually:\n```python\ndef bce_loss(a3, y):\n    return -(y * a3.log() + (1 - y) * (1 - a3).log()).mean()\n```\nWith a high learning rate, `bce_loss` suddenly becomes `NaN` even on a correctly classified sample (`y = 1.0`, `a3 = 1.0`). Why?",
+      question: "For a binary classifier whose final layer outputs `Sigmoid` probabilities `a3`, a student implements Binary Cross-Entropy manually:\n```python\ndef bce_loss(a3, y):\n    return -(y * a3.log() + (1 - y) * (1 - a3).log()).mean()\n```\nWith a high learning rate, `bce_loss` suddenly becomes `NaN` even on a correctly classified sample (`y = 1.0`, `a3 = 1.0`). Why?",
       options: [
         "Under a high learning rate, `Sigmoid` outputs slightly exceed `1.0` in `float32`, causing `(1 - a3)` to become negative so `.log()` returns `NaN`.",
         "When `a3` rounds to `1.0`, `(1 - a3).log()` is `-inf`, so `(1 - y) * (-inf) = 0.0 * (-inf)` evaluates to `NaN` in IEEE-754.",

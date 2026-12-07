@@ -83,7 +83,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Pre-LN vs Post-LN & LayerNorm Batch-Independence",
       difficulty: "hard",
-      question: "Why do Transformers use `LayerNorm` rather than `BatchNorm`, and why do modern blocks (including the compact `AG_NEWS` encoder) often favour Pre-LN (`x + Sublayer(LN(x))`) over Post-LN (`LN(x + Sublayer(x))`)?",
+      question: "Why do Transformers use `LayerNorm` rather than `BatchNorm`, and why do modern Transformer blocks often favour Pre-LN (`x + Sublayer(LN(x))`) over Post-LN (`LN(x + Sublayer(x))`)?",
       options: [
         "`LayerNorm` normalises across the batch axis to remove padding noise, and Post-LN cannot propagate gradients at all because `LayerNorm` is non-differentiable on residual sums.",
         "`LayerNorm` normalises per token across `d_model` (invariant to batch size and variable padding), and Pre-LN keeps an unobstructed identity residual path that stabilises early gradients.",
@@ -100,7 +100,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Sequence Attention Pooling vs [CLS] Token",
       difficulty: "medium",
-      question: "In the compact `AG_NEWS` `TransformerClassifier`, how does Sequence Pooling (`attention_pool = nn.Linear(96, 1)` + `softmax(dim=1)`) aggregate variable-length token sequences into a document representation?",
+      question: "In a Transformer text classifier whose encoder outputs token representations `x` of shape `(B, L, 96)`, Sequence Pooling uses a single projection `attention_pool = nn.Linear(96, 1)` followed by `F.softmax(..., dim=1)` instead of a prepended `[CLS]` token. How does this mechanism aggregate variable-length token sequences into a fixed-size document vector?",
       options: [
         "It slices only the first token `x[:, 0, :]` and projects it to a scalar gate that multiplies the final `CrossEntropyLoss` term for each class.",
         "It computes a full `(B, L, L)` pairwise self-attention matrix and takes its diagonal entries as the fixed-size document vector passed to the MLP head.",
@@ -134,7 +134,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "SAMformer Cross-Channel Attention & RevIN Mechanics",
       difficulty: "hard",
-      question: "In **SAMformer** with **RevIN** on `ETTh1` (`D=7` channels, `seq_len=96`, `pred_len=96`), why do `Wq, Wk` project `96 -> 16` while `Wv` maps `96 -> 96`, and why does RevIN detach instance statistics during `mode='norm'`?",
+      question: "Consider a channel-wise forecasting Transformer (**SAMformer**) paired with Reversible Instance Normalisation (**RevIN**) on a multivariate time-series batch `x` of shape `(B, D=7, L=96)` (`7` sensor channels, `96` past steps, predicting `pred_len=96` future steps per channel):\n- `RevIN(num_features=7, affine=True)` (with `14` trainable affine scale/shift parameters) normalises each channel over time (`mode='norm'`) using detached per-window mean/std, then inverts the transform at the output (`mode='denorm'`).\n- Attention treats the `D=7` channels as tokens and the `96` time steps as features, using `Wq, Wk: Linear(96, 16)` and `Wv, Wo: Linear(96, 96)`.\n\nWhy do `Wq, Wk` project `96 -> 16` while `Wv` maps `96 -> 96`, and why does RevIN detach instance mean/std during `mode='norm'`?",
       options: [
         "`Wq, Wk` compress `96 -> 16` to restrict attention to the last 16 time steps while `Wv` pads back to `96`, and RevIN detaches statistics so the `14` affine parameters remain frozen during training.",
         "`Wq, Wk` form a low-rank bottleneck for the `(7, 7)` cross-channel similarity map while `Wv` preserves the full `96`-step horizon, and RevIN detaches mean/std so instance stats act as fixed conditioning constants.",
@@ -151,14 +151,14 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Frozen GloVe Special Token Initialisation",
       difficulty: "medium",
-      question: "In the `AG_NEWS` pipeline using `nn.Embedding.from_pretrained(glove_weights, freeze=True)`, what happens if `<unk>` is initialised to a large random vector and `<pad>` is initialised to the vocabulary mean instead of `mean` for `<unk>` and `zeros` for `<pad>`?",
+      question: "A text classification pipeline embeds padded token sequences with a frozen pre-trained GloVe table `nn.Embedding.from_pretrained(glove_weights, freeze=True)` (`300`-dim vectors) and feeds the resulting `(B, 1, L, 300)` tensor into a `Conv2d` stem followed by a Transformer encoder. What happens if `<unk>` is initialised to a large random vector and `<pad>` is initialised to the vocabulary mean, instead of initialising `<unk>` to the vocabulary mean and `<pad>` to the zero vector?",
       options: [
-        "Because `Conv2d` in `TextEncoder` ignores zero vectors but crashes on negative mean values, training immediately raises a `NaN` loss on the very first mini-batch.",
+        "Because `Conv2d` ignores zero vectors but crashes on negative mean values, training immediately raises a `NaN` loss on the very first mini-batch.",
         "Because `nn.Embedding.from_pretrained` unfreezes special tokens automatically, both `<unk>` and `<pad>` will rapidly converge to their optimal embeddings within one epoch.",
         "Because `freeze=True` locks the embedding table, `<unk>` stays off-distribution while `<pad>` injects phantom non-zero semantics into padded positions."
       ],
       answerIndex: 2,
-      explanation: "With `freeze=True`, the entire `120,000,600`-parameter GloVe table is frozen and receives zero gradient updates. Initialising `<unk>` to the GloVe mean keeps unseen words in-distribution at a neutral semantic centre, while initialising `<pad>` to the zero vector ensures padded positions contribute neutral zero features. Option A is false (`Conv2d` handles negative values normally), and Option B is false (`freeze=True` freezes every row including special tokens).",
+      explanation: "With `freeze=True`, the entire pre-trained GloVe table is frozen and receives zero gradient updates. Initialising `<unk>` to the GloVe mean keeps unseen words in-distribution at a neutral semantic centre, while initialising `<pad>` to the zero vector ensures padded positions contribute neutral zero features. Option A is false (`Conv2d` handles negative values normally), and Option B is false (`freeze=True` freezes every row including special tokens).",
       sourceSection: "## 1. Explore a pre-trained word embedding"
     },
     {
@@ -168,7 +168,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Label Smoothing CE Regularisation Mechanism",
       difficulty: "medium",
-      question: "The `AG_NEWS` classifier replaces hard-target cross-entropy with Label Smoothing CE: `(1 - s) * nll_loss + s * (-log_prob.mean(dim=-1))`. What optimisation pathology of hard one-hot cross-entropy does this directly counteract?",
+      question: "A multi-class text classifier replaces hard-target cross-entropy with Label Smoothing Cross-Entropy: `(1 - s) * nll_loss + s * (-log_prob.mean(dim=-1))` (with smoothing factor $s \\in (0, 1)$). What optimisation pathology of hard one-hot cross-entropy does this directly counteract?",
       options: [
         "Hard cross-entropy has zero gradient whenever the predicted class is wrong, so adding the uniform term `s` restores non-zero gradients for misclassified samples.",
         "Hard targets push the true logit to $+\\infty$ (overconfidence); mixing a uniform term `s` bounds logit margins and improves generalisation.",
@@ -185,10 +185,10 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Temporal Data Leakage in ETTh1 Forecasting",
       difficulty: "medium",
-      question: "On `ETTh1`, a student splits sliding windows randomly (instead of chronologically 12/4/4 months) and fits `StandardScaler` on the full DataFrame before splitting. Their test MSE looks remarkably low, yet live deployment MSE is much worse. Why?",
+      question: "On a 20-month hourly multivariate time-series dataset (`7` sensor channels, sliding windows of `seq_len=96` and `pred_len=96`), a student randomly shuffles and splits the sliding windows into train/val/test (instead of using a chronological 12/4/4-month split) and fits `StandardScaler` on the full DataFrame before splitting. Their offline test MSE looks remarkably low, yet live deployment MSE is much worse. Why?",
       options: [
-        "Random window splitting forces `SAMformer` to attend across the batch dimension instead of the 7 channels, causing test loss to under-report by a factor of `7`.",
-        "Fitting `StandardScaler` on the full dataset causes `RevIN` to disable `mode='denorm'`, evaluating test MSE in normalised units while deployment evaluates in raw units.",
+        "Random window splitting forces the forecasting model to attend across the batch dimension instead of the `7` channels, causing test loss to under-report by a factor of `7`.",
+        "Fitting `StandardScaler` on the full dataset disables output denormalisation, evaluating test MSE in normalised units while deployment evaluates in raw units.",
         "Overlapping windows leak adjacent future timesteps from train into test, and full-dataset scaling leaks future mean/variance—artificially inflating offline test accuracy."
       ],
       answerIndex: 2,
@@ -202,7 +202,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Diagnosing Detached Statistics in RevIN",
       difficulty: "hard",
-      question: "In `RevIN`, instance mean and standard deviation are computed with `.detach()` before normalising `(x - mean) / stdev`. Why is detaching these per-instance statistics preferable to backpropagating through them?",
+      question: "In Reversible Instance Normalisation (`RevIN`, with learnable `affine_weight` and `affine_bias` of size `7` each, `14` parameters total), each input time-series window `x` of shape `(B, L, 7)` is normalised via `(x - mean) / stdev` (followed by affine scaling/shifting) where `mean` and `stdev` are computed per window with `.detach()`, and the transform is later inverted at the output. Why is detaching these per-instance statistics preferable to backpropagating through them?",
       options: [
         "Detaching `mean` and `stdev` keeps each window's shift/scale fixed during `norm` and `denorm`, avoiding noisy gradients through window statistics.",
         "Because PyTorch's `torch.mean` and `torch.std` are non-differentiable operations that raise a `RuntimeError` during `.backward()` unless `.detach()` is called explicitly.",
@@ -236,7 +236,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "Compact Transformer TextEncoder Conv2d Shape",
       difficulty: "medium",
-      question: "In the `AG_NEWS` `TextEncoder`, an embedded batch `x` of shape `(64, 1, 88, 300)` (`B=64`, `1` channel, `L=88` tokens, `300`-dim GloVe) passes through (with default `dilation=1`):\n```python\nconv = nn.Conv2d(1, 96, kernel_size=(2, 300), stride=(2, 1), padding=0, bias=False)\ny = conv(x).squeeze(-1).transpose(1, 2)\n```\nWhat is the exact shape of `y`?",
+      question: "In a convolutional text encoder stem, an embedded batch `x` of shape `(64, 1, 88, 300)` (`B=64`, `1` channel, `L=88` tokens, `300`-dim embeddings) passes through (with default `dilation=1`):\n```python\nconv = nn.Conv2d(1, 96, kernel_size=(2, 300), stride=(2, 1), padding=0, bias=False)\ny = conv(x).squeeze(-1).transpose(1, 2)\n```\nWhat is the exact shape of `y`?",
       options: [
         "`(64, 88, 96)`",
         "`(64, 44, 96)`",
@@ -253,7 +253,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "Multi-Head Attention Weights & Context Shapes",
       difficulty: "medium",
-      question: "In `MultiheadedAttention(embed_dim=96, num_heads=8)`, input `x` of shape `(64, 44, 96)` is projected and reshaped into `Q, K, V` each of shape `(64, 8, 44, 12)` (`head_dim = 12`). What are the shapes of `attn` and `ctx` in:\n```python\nattn = F.softmax((Q @ K.transpose(-2, -1)) / math.sqrt(12), dim=-1)\nctx  = attn @ V\n```",
+      question: "In a Multi-Head Attention layer (`embed_dim=96, num_heads=8`), input `x` of shape `(64, 44, 96)` is projected and reshaped into `Q, K, V` each of shape `(64, 8, 44, 12)` (`head_dim = 12`). What are the shapes of `attn` and `ctx` in:\n```python\nattn = F.softmax((Q @ K.transpose(-2, -1)) / math.sqrt(12), dim=-1)\nctx  = attn @ V\n```",
       options: [
         "`attn`: `(64, 8, 12, 12)`, `ctx`: `(64, 8, 44, 12)`",
         "`attn`: `(64, 44, 44, 8)`, `ctx`: `(64, 44, 96)`",
@@ -270,7 +270,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "SAMformer Cross-Channel Attention & Forecast Output Shapes",
       difficulty: "hard",
-      question: "In `SAMformer` on `ETTh1`, input `x` has shape `(32, 7, 96)` (`B=32`, `D=7` channels, `seq_len=96`). Projections `Wq, Wk` map `96 -> 16`, while `Wv, Wo` map `96 -> 96`, with `num_heads=4` (giving `Q, K`: `(32, 4, 7, 4)` and `V`: `(32, 4, 7, 24)`). What are the shapes of `attn` and the flattened forecast `out = y.reshape(32, -1)`?",
+      question: "In a channel-wise forecasting Transformer, input `x` has shape `(32, 7, 96)` (`B=32`, `D=7` channels treated as tokens, `seq_len=96` as features). Linear projections `Wq, Wk` map `96 -> 16`, while `Wv, Wo` map `96 -> 96`. Splitting across `num_heads=4` yields `Q, K` of shape `(32, 4, 7, 4)` and `V` of shape `(32, 4, 7, 24)`. Attention computes `attn = softmax(Q @ K^T / sqrt(4))`, `ctx = attn @ V`, merges the `4` heads back to `(32, 7, 96)`, and applies `Wo` to produce `y`. What are the shapes of `attn` and the flattened forecast `out = y.reshape(32, -1)`?",
       options: [
         "`attn`: `(32, 4, 7, 7)`, `out`: `(32, 672)`",
         "`attn`: `(32, 4, 96, 96)`, `out`: `(32, 672)`",
@@ -287,7 +287,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "Sequence Pooling & Classification Head Shape Trace",
       difficulty: "medium",
-      question: "Given `TransformerEncoder` output `x` of shape `(64, 44, 96)` in `TransformerClassifier`:\n```python\nattention_pool = nn.Linear(96, 1)\nmlp = nn.Linear(96, 4)\n\nweights = F.softmax(attention_pool(x), dim=1)\npooled  = (x * weights).sum(dim=1)\nlogits  = mlp(pooled)\n```\nWhat are the shapes of `weights`, `pooled`, and `logits`?",
+      question: "Given a Transformer encoder output `x` of shape `(64, 44, 96)` (`B=64, L=44, D=96`) passed into a sequence-pooling classification head:\n```python\nattention_pool = nn.Linear(96, 1)\nmlp = nn.Linear(96, 4)\n\nweights = F.softmax(attention_pool(x), dim=1)\npooled  = (x * weights).sum(dim=1)\nlogits  = mlp(pooled)\n```\nWhat are the shapes of `weights`, `pooled`, and `logits`?",
       options: [
         "`weights`: `(64, 1, 96)`, `pooled`: `(64, 96)`, `logits`: `(64, 4)`",
         "`weights`: `(64, 44, 1)`, `pooled`: `(64, 96)`, `logits`: `(64, 4)`",
@@ -321,7 +321,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "TextEncoder Conv2d + PositionalEncoding Buffer + LayerNorm Params",
       difficulty: "medium",
-      question: "How many **trainable** parameters are in this `AG_NEWS` input stem combined (`dilation=1` default, `LayerNorm` has `elementwise_affine=True`)?\n```python\nconv = nn.Conv2d(1, 96, kernel_size=(2, 300), stride=(2, 1), bias=False)\n# PositionalEncoding registers a fixed buffer: self.register_buffer('pe', torch.zeros(1, 100, 96))\nnorm = nn.LayerNorm(96, elementwise_affine=True)\n```",
+      question: "How many **trainable** parameters are in this Transformer text input stem combined (`dilation=1` default, `LayerNorm` has `elementwise_affine=True`)?\n```python\nconv = nn.Conv2d(1, 96, kernel_size=(2, 300), stride=(2, 1), bias=False)\n# PositionalEncoding registers a fixed buffer: self.register_buffer('pe', torch.zeros(1, 100, 96))\nnorm = nn.LayerNorm(96, elementwise_affine=True)\n```",
       options: [
         "`57,888`",
         "`67,392`",
@@ -338,7 +338,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "MultiheadedAttention + Sequence Pooling Classifier Head Params",
       difficulty: "hard",
-      question: "Calculate the total trainable parameters across `MultiheadedAttention(D=96, H=8)` (four `nn.Linear(96, 96, bias=True)` projections: `Wq, Wk, Wv, Wo`) plus the `TransformerClassifier` output head:\n```python\nnorm = nn.LayerNorm(96, elementwise_affine=True)\nattention_pool = nn.Linear(96, 1, bias=True)\nmlp = nn.Linear(96, 4, bias=True)\n```",
+      question: "Calculate the total trainable parameters across a Multi-Head Attention module (`D=96, H=8`, containing four `nn.Linear(96, 96, bias=True)` projections: `Wq, Wk, Wv, Wo`) plus the sequence-pooling classification head below:\n```python\nnorm = nn.LayerNorm(96, elementwise_affine=True)\nattention_pool = nn.Linear(96, 1, bias=True)\nmlp = nn.Linear(96, 4, bias=True)\n```",
       options: [
         "`37,925`",
         "`28,613`",
@@ -355,7 +355,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "SAMformer + RevIN Exact Parameter Count",
       difficulty: "hard",
-      question: "Compute the exact total trainable parameters of the `SAMformer` forecasting model on `ETTh1` (`D=7` channels, `seq_len=96`), built from:\n- `RevIN(num_features=7, affine=True)` (`affine_weight` and `affine_bias` of size `7` each)\n- `Wq = nn.Linear(96, 16, bias=True)`, `Wk = nn.Linear(96, 16, bias=True)`\n- `Wv = nn.Linear(96, 96, bias=True)`, `Wo = nn.Linear(96, 96, bias=True)`",
+      question: "Compute the exact total trainable parameters of a channel-wise forecasting Transformer (`D=7` channels, `seq_len=96`) built solely from the following modules:\n- `RevIN(num_features=7, affine=True)` (`affine_weight` and `affine_bias` of size `7` each)\n- `Wq = nn.Linear(96, 16, bias=True)`, `Wk = nn.Linear(96, 16, bias=True)`\n- `Wv = nn.Linear(96, 96, bias=True)`, `Wo = nn.Linear(96, 96, bias=True)`",
       options: [
         "`21,728`",
         "`21,742`",
@@ -372,7 +372,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "Full TransformerEncoderLayer Parameter Breakdown",
       difficulty: "hard",
-      question: "How many trainable parameters are in one `TransformerEncoderLayer` with `D=96`, `H=8`, `mlp_ratio=2` (`FFN: 96 -> 192 -> 96`, all `Linear` layers with `bias=True`, two `LayerNorm(96, elementwise_affine=True)` layers, `Dropout(0.1)`, and `GELU`), and how does changing `H` from `8` to `4` affect this total?",
+      question: "How many trainable parameters are in one Transformer encoder layer with `D=96`, `H=8` (four `96 -> 96` attention projections `Wq, Wk, Wv, Wo`), `mlp_ratio=2` (`FFN: 96 -> 192 -> 96`, all `Linear` layers with `bias=True`), two `LayerNorm(96, elementwise_affine=True)` layers, `Dropout(0.1)`, and `GELU`, and how does changing `H` from `8` to `4` affect this total?",
       options: [
         "`65,472` parameters; halving `H` from `8` to `4` halves the attention parameter count because fewer head projection matrices are instantiated.",
         "`74,400` parameters; changing `H` from `8` to `4` leaves the total unchanged because `H * d_k = 96` remains constant across both configurations.",
@@ -440,7 +440,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Missing .transpose(1, 2) Before RevIN in SAMformer",
       difficulty: "hard",
-      question: "In `SAMformer`, `x` has shape `(B, 7, 96)` (`7` channels, `96` time steps), and `self.revin = RevIN(num_features=7, affine=True)` expects `(B, seq_len, num_features)` so it normalises over `dim=1` and scales the last axis by `affine_weight` of shape `(7,)`.\n```python\ndef forward(self, x):\n    x_norm = self.revin(x, mode='norm')\n    ...\n```\nWhat happens at runtime, and why is changing `RevIN(num_features=96)` NOT a valid fix?",
+      question: "In a channel-wise forecasting Transformer, `x` has shape `(B, 7, 96)` (`7` channels, `96` time steps), and `self.revin = RevIN(num_features=7, affine=True)` expects `(B, seq_len, num_features)` so it normalises over `dim=1` and scales the last axis by `affine_weight` of shape `(7,)`.\n```python\ndef forward(self, x):\n    x_norm = self.revin(x, mode='norm')\n    ...\n```\nWhat happens at runtime, and why is changing `RevIN(num_features=96)` NOT a valid fix?",
       options: [
         "It silently produces valid normalised channels, but `RevIN(num_features=96)` would raise a shape mismatch in the downstream `(7, 7)` cross-channel attention layer; fix by calling `x.reshape(B, 96, 7)`.",
         "It raises a broadcasting `RuntimeError` (`96 != 7`), and `num_features=96` would wrongly normalise across heterogeneous channels instead of time; fix via `self.revin(x.transpose(1, 2), mode='norm').transpose(1, 2)`.",

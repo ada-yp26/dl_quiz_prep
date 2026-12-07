@@ -116,7 +116,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "ConvDecoder Output & Upsampling",
       difficulty: "medium",
-      question: "In the FashionMNIST `ConvDecoder`, why is `nn.Upsample(scale_factor=2, mode='nearest')` paired with `nn.Conv2d` instead of `nn.ConvTranspose2d`, and why does the decoder end with `nn.Sigmoid()`?",
+      question: "In a convolutional VAE decoder trained on grayscale FashionMNIST images scaled to `[0, 1]` via `transforms.ToTensor()`, each upsampling stage pairs `nn.Upsample(scale_factor=2, mode='nearest')` with `nn.Conv2d` instead of `nn.ConvTranspose2d`, and the final layer applies `nn.Sigmoid()`. Why are these two design choices used?",
       options: [
         "Nearest-neighbour upsampling followed by `Conv2d` avoids `ConvTranspose2d` checkerboard artifacts, while `Sigmoid` bounds outputs to $(0, 1)$ matching `ToTensor()` image targets.",
         "Nearest-neighbour upsampling uses stored `MaxPool2d` argmax indices to invert spatial pooling losslessly, while `Sigmoid` scales reconstructed intensities into $[-1, 1]$ for `MSELoss`.",
@@ -133,7 +133,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Class-Conditioned ConvVAE",
       difficulty: "hard",
-      question: "In the afternoon practical, `ConvVAEConditioned` achieves a lower validation loss (`~22.6`) than the unconditional `ConvVAE` (`~24.6`) using the exact same `latent_size=32` and hyperparameters. Why does supplying class labels to **both** the encoder and decoder reduce the loss?",
+      question: "A class-conditioned convolutional VAE injects learned class-label embeddings additively into both the encoder input (`x + enc_label_emb(oh)`) and the latent vector (`z + dec_label_emb(oh)`), keeping `latent_size=32`. Trained on FashionMNIST with identical hyperparameters and ELBO loss, it achieves a lower validation loss (`~22.6`) than the unconditional version (`~24.6`). Why does supplying class labels to **both** the encoder and decoder reduce the loss?",
       options: [
         "Class identity is supplied explicitly via embeddings, freeing $z$ to model only intra-class style while lowering both reconstruction difficulty and KL divergence.",
         "Label embeddings expand the effective bottleneck width from `32` to `42` dimensions, letting the decoder memorise training silhouettes with smaller `logvar`.",
@@ -184,7 +184,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Loss Reduction Mismatch",
       difficulty: "hard",
-      question: "In the course `ELBO` loss, reconstruction uses `F.mse_loss(recon, x, reduction='sum')` alongside `KLD = -0.5 * torch.sum(1 + logvar - mu.pow(2) - logvar.exp())`. What happens if `mse_loss` is changed to default `reduction='mean'` while `KLD` remains summed over batch `B=128` and `latent_size=32`?",
+      question: "A VAE trained on `28 x 28` grayscale images (`B=128`, `latent_size=32`) uses the ELBO loss `F.mse_loss(recon, x, reduction='sum') + KLD`, where `KLD = -0.5 * torch.sum(1 + logvar - mu.pow(2) - logvar.exp())`. What happens if `F.mse_loss` is changed to PyTorch's default `reduction='mean'` while `KLD` remains summed?",
       options: [
         "Mean MSE divides by $128 \\times 784 = 100,352$ while KL stays summed, effectively multiplying $\\beta$ by $\\sim 10^5$ and triggering severe posterior collapse.",
         "Mean MSE averages only over the batch dimension `128`, making the reconstruction term `784` times larger than KL and turning the model into a deterministic AE.",
@@ -201,7 +201,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Spatial Padding Design",
       difficulty: "medium",
-      question: "Why does `ConvEncoder` apply `padding=3` on its first `Conv2d(1, 20, kernel_size=3)` layer for `28 x 28` FashionMNIST images, rather than standard `padding=1`?",
+      question: "A convolutional VAE for `28 x 28` grayscale images uses an encoder with three convolutional blocks—each ending in `MaxPool2d(2)`—and a symmetric decoder with three `2x` upsampling stages followed by a `2`-pixel border crop (`[:, :, 2:-2, 2:-2]`). Why does the first encoder layer use `nn.Conv2d(1, 20, kernel_size=3, padding=3)` (default `stride=1, dilation=1`) rather than standard `padding=1`?",
       options: [
         "To expand the effective kernel size from `3 x 3` to `7 x 7` so the first layer captures global garment silhouettes before `BatchNorm2d` normalises channels.",
         "To pad `28 x 28` up to `32 x 32` so three `MaxPool2d(2)` stages halve cleanly (`32->16->8->4`) and three `2x` upsamples mirror back to `32 x 32` before cropping.",
@@ -218,14 +218,14 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Conditioning & Evaluation Diagnostics",
       difficulty: "hard",
-      question: "A student modifies `ConvVAE` for class-conditioned generation by adding label embeddings **only** to `ConvDecoderConditioned` (leaving `ConvEncoder` unconditional), and then samples a single image (`B=1`) via `model.decoder(gen_z, labels)` without calling `model.eval()`. What combined failure occurs?",
+      question: "A student adapts a convolutional VAE (whose encoder and decoder both contain `BatchNorm2d` layers) for class-conditioned generation by adding label embeddings **only** to the decoder (leaving the encoder unconditional), and then samples a single image (`B=1`) via `model.decoder(gen_z, labels)` without calling `model.eval()`. What combined failure occurs?",
       options: [
         "The encoder drops class information entirely so reconstructions ignore the target class, while `BatchNorm2d` freezes its affine weights $\\gamma, \\beta$ when `B=1` in train mode.",
         "The encoder still packs class identity into $z$ (weakening $c$/style disentanglement), while `BatchNorm2d` uses noisy single-sample batch stats instead of running stats.",
         "Omitting encoder labels causes `ELBO` to skip KL updates on `logvar`, while `Upsample(mode='nearest')` raises a `ValueError` during single-sample decoding without `model.eval()`."
       ],
       answerIndex: 1,
-      explanation: "Without class conditioning in the encoder, $q_\\theta(z \\mid x)$ still encodes class identity into $z$, creating class-dependent latent clusters that conflict with the decoder's label embedding and weaken disentanglement. Meanwhile, `ConvDecoder` contains `BatchNorm2d` layers; without `model.eval()`, they compute statistics from the single `B=1` sample instead of stored running statistics, degrading sample quality. Option A is false (an unconditional encoder retains class info in $z$, and `BatchNorm2d` does not freeze $\\gamma, \\beta$), and Option C is false (`ELBO` still updates `logvar` and `Upsample` is mode-independent).",
+      explanation: "Without class conditioning in the encoder, $q_\\theta(z \\mid x)$ still encodes class identity into $z$, creating class-dependent latent clusters that conflict with the decoder's label embedding and weaken disentanglement. Meanwhile, the decoder contains `BatchNorm2d` layers; without `model.eval()`, they compute statistics from the single `B=1` sample instead of stored running statistics, degrading sample quality. Option A is false (an unconditional encoder retains class info in $z$, and `BatchNorm2d` does not freeze $\\gamma, \\beta$), and Option C is false (`ELBO` still updates `logvar` and `Upsample` is mode-independent).",
       sourceSection: "## 4. Train your ConvVAE & ## 5. Expanding our ConVAE with Class-Conditioning"
     },
     {
@@ -354,7 +354,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "Class-Conditioning Parameter Overhead",
       difficulty: "medium",
-      question: "Converting `ConvVAE(input_channels=1, latent_size=32)` into `ConvVAEConditioned` adds two linear embedding layers (default `bias=True`):\n```python\n# In ConvEncoderConditioned:\nself.label_emb = nn.Linear(10, 1 * 28 * 28)\n# In ConvDecoderConditioned:\nself.label_emb = nn.Linear(10, 32)\n```\nHow many **additional** trainable parameters do these two layers introduce in total?",
+      question: "Converting an unconditional convolutional VAE (`input_channels=1, latent_size=32`) on `28 x 28` 10-class images into a class-conditioned VAE adds two linear embedding layers (default `bias=True`):\n```python\n# In encoder:\nself.label_emb = nn.Linear(10, 1 * 28 * 28)\n# In decoder:\nself.label_emb = nn.Linear(10, 32)\n```\nHow many **additional** trainable parameters do these two layers introduce in total?",
       options: [
         "`8,160`",
         "`8,624`",
@@ -371,7 +371,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "ConvVAE Bottleneck & First Decoder Stage",
       difficulty: "hard",
-      question: "In `ConvVAE(input_channels=1, latent_size=32)`, how many total trainable parameters are in the bottleneck and first decoder stage below (defaults: `bias=True` for `Linear`/`Conv2d`, `affine=True` for `BatchNorm2d`)?\n```python\nmu_layer = nn.Linear(960, 32)\nlogvar_layer = nn.Linear(960, 32)\nproj = nn.Linear(32, 960)\ndec_stage1 = nn.Sequential(\n    nn.Conv2d(60, 60, kernel_size=1),\n    nn.BatchNorm2d(60),\n    nn.GELU(),\n    nn.Upsample(scale_factor=2, mode='nearest')\n)\n```",
+      question: "In a convolutional VAE (`input_channels=1, latent_size=32`), how many total trainable parameters are in the bottleneck and first decoder stage below (defaults: `bias=True` for `Linear`/`Conv2d`, `affine=True` for `BatchNorm2d`)?\n```python\nmu_layer = nn.Linear(960, 32)\nlogvar_layer = nn.Linear(960, 32)\nproj = nn.Linear(32, 960)\ndec_stage1 = nn.Sequential(\n    nn.Conv2d(60, 60, kernel_size=1),\n    nn.BatchNorm2d(60),\n    nn.GELU(),\n    nn.Upsample(scale_factor=2, mode='nearest')\n)\n```",
       options: [
         "`96,964`",
         "`96,036`",
@@ -439,7 +439,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Device Mismatch in One-Hot Conditioning",
       difficulty: "medium",
-      question: "Spot the bug in `one_hot_batch` below when training `ConvVAEConditioned` on a GPU (`device = 'cuda'`):\n```python\ndef one_hot_batch(labels, num_classes=10):\n    batch_size = labels.size(0)\n    one_hot = torch.zeros(batch_size, num_classes)\n    one_hot.scatter_(1, labels.unsqueeze(1), 1)\n    return one_hot\n```\nWhich line triggers the failure and what is the cleanest fix?",
+      question: "Spot the bug in `one_hot_batch` below when training a class-conditioned VAE on a GPU (where `labels` is a 1D tensor of class indices on `device = 'cuda'`):\n```python\ndef one_hot_batch(labels, num_classes=10):\n    batch_size = labels.size(0)\n    one_hot = torch.zeros(batch_size, num_classes)\n    one_hot.scatter_(1, labels.unsqueeze(1), 1)\n    return one_hot\n```\nWhich line triggers the failure and what is the cleanest fix?",
       options: [
         "`labels.unsqueeze(1)` fails because `scatter_` requires 1D index tensors; pass `labels` directly without `unsqueeze(1)`.",
         "`one_hot.scatter_(...)` raises a CPU/CUDA device mismatch `RuntimeError`; allocate `torch.zeros(batch_size, num_classes, device=labels.device)`.",

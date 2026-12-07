@@ -166,7 +166,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Diagnosing Short-Range Bias in Vanilla RNNs",
       difficulty: "medium",
-      question: "On `reddit-cleanjokes.csv` (`seq_len=4`, `embed=hidden=128`, 1-layer vanilla RNN), training log loss falls from `7.505` to `1.195`, yet generated jokes sound fluent for 3–5 words before drifting incoherently off-topic. What is the primary cause?",
+      question: "A 1-layer vanilla `tanh` RNN language model (`embed_dim=128`, `hidden_size=128`, trained with Adam at `lr=5e-3` using sliding windows of `seq_len=4` tokens and `CrossEntropyLoss`) is trained on a corpus of short text jokes (`vocab_size ≈ 6,000`). Training cross-entropy loss falls from `7.505` to `1.195`, yet autoregressively generated jokes sound fluent for only 3–5 words before drifting incoherently off-topic. What is the primary cause?",
       options: [
         "The Adam optimiser with `lr=5e-3` decays the recurrent weight matrix $W_{hh}$ to zero after 10 epochs, converting the RNN into a unigram bag-of-words model.",
         "A final cross-entropy loss of `1.195` corresponds to uniform random guessing over the vocabulary, indicating that the embedding layer never received gradients.",
@@ -183,7 +183,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "LSTM vs Vanilla RNN Convergence & Capacity",
       difficulty: "medium",
-      question: "Under identical training settings on `reddit-cleanjokes.csv` (`embed=hidden=128`, `seq_len=4`), `LSTM_GEN` reaches a lower loss (`1.051` vs `1.195`) and produces more coherent multi-clause jokes than the vanilla RNN. Which two factors jointly explain this gain?",
+      question: "A 1-layer LSTM language model (`embed_dim=128`, `hidden_size=128`) and a 1-layer vanilla `tanh` RNN language model (`embed_dim=128`, `hidden_size=128`) are trained under identical settings (Adam, `CrossEntropyLoss`, `seq_len=4` token windows, untied embedding and output weights) on a corpus of short text jokes. The LSTM reaches a lower training loss (`1.051` vs `1.195`) and produces more coherent multi-clause text. Which two factors jointly explain this gain?",
       options: [
         "The LSTM's gated cell state selectively retains clause-level context without rapid decay, and its four-gate structure provides $4\\times$ the recurrent parameters for the same hidden size `128`.",
         "The LSTM eliminates all non-linear activations inside the recurrent update to create a convex objective, and automatically doubles `seq_len` from `4` to `8` internally.",

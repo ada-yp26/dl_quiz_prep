@@ -14,7 +14,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Translation Equivariance vs Invariance",
       difficulty: "medium",
-      question: "A standard `nn.Conv2d` layer shares the same learnable kernels across all spatial positions of an input image. Which statement accurately distinguishes **translation equivariance** from **translation invariance** in CNNs such as `LeNet5`?",
+      question: "A standard `nn.Conv2d` layer shares the same learnable kernels across all spatial positions of an input image. Which statement accurately distinguishes **translation equivariance** from **translation invariance** in convolutional neural networks (such as LeNet-5)?",
       options: [
         "Convolutional layers are translation-equivariant (shifting the input shifts the feature map proportionally), whereas pooling layers like `MaxPool2d` introduce approximate local translation invariance.",
         "Convolutional layers are strictly translation-invariant because weight sharing averages activations across all spatial positions, whereas `MaxPool2d` restores spatial equivariance before the classifier.",
@@ -99,7 +99,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Activation Maximisation & Total Variation",
       difficulty: "hard",
-      question: "In **activation maximisation**, a trained CNN is placed in `model.eval()` and we minimise `loss = -f[0, fi, 4, 4] + lambda * total_variation(x)` using `Adam([x], lr=0.1)`. Why does this objective combine a negated activation term with Total Variation (TV) regularisation while optimising `x` instead of the network weights?",
+      question: "In **activation maximisation**, a trained CNN is placed in `model.eval()` and we optimise a synthetic input image `x` (with `requires_grad=True`) to minimise `loss = -f[0, fi, 4, 4] + lambda * total_variation(x)` using `Adam([x], lr=0.1)`, where `f` is an intermediate convolutional feature map and `fi` is a chosen filter index. Why does this objective combine a negated activation term with Total Variation (TV) regularisation while optimising `x` instead of the network weights?",
       options: [
         "Minimising `-f[0, fi, 4, 4]` performs gradient ascent on `x` with frozen weights, while TV penalises sharp pixel jumps to suppress high-frequency adversarial noise.",
         "Minimising `-f[0, fi, 4, 4]` performs gradient descent to align `x` with the filter's zero-mean weight distribution, while TV constrains the $L_2$ norm of the frozen convolutional kernels.",
@@ -133,7 +133,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "LogSoftmax & Numerical Stability",
       difficulty: "medium",
-      question: "Why does `LeNet5` use `nn.LogSoftmax(dim=1)` paired with `nn.NLLLoss()` (which is equivalent to raw logits with `nn.CrossEntropyLoss()`) instead of computing `torch.log(torch.softmax(logits, dim=1))`?",
+      question: "Why does a PyTorch multi-class classifier typically use `nn.LogSoftmax(dim=1)` paired with `nn.NLLLoss()` (which is equivalent to raw logits with `nn.CrossEntropyLoss()`) instead of computing `torch.log(torch.softmax(logits, dim=1))`?",
       options: [
         "Fused `LogSoftmax` uses the log-sum-exp trick directly in log-space, preventing `exp(logits)` overflow or underflow to `0` (which would cause `log(0) = -inf` and `NaN` gradients).",
         "Computing `torch.log(torch.softmax(logits))` alters the location of the loss minimum because `log` is non-monotonic on `(0, 1)`, whereas `LogSoftmax` preserves the true argmax.",
@@ -150,7 +150,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Data Augmentation & Distribution Mismatch",
       difficulty: "medium",
-      question: "In the FashionMNIST experiments (3 epochs, Adam `lr=1e-3`), `LeNet5` achieved 87% test accuracy and `RandomRotation(10)` maintained 87%, but adding heavy augmentation including default `RandomResizedCrop((28, 28))` dropped test accuracy to **79%**. What is the most likely root cause?",
+      question: "A compact CNN (two `Conv2d` + `MaxPool2d` blocks followed by a linear classifier) is trained on FashionMNIST ($28 \\times 28$ centred grayscale clothing images) for 3 epochs with Adam (`lr=1e-3`). Without augmentation it reaches **87%** test accuracy, and adding `RandomRotation(10)` maintains **87%**. However, stacking four training transforms—`RandomHorizontalFlip()`, `RandomRotation(10)`, `RandomAffine(0, translate=(0.1, 0.1))`, and `RandomResizedCrop((28, 28))` (with default PyTorch arguments)—drops test accuracy to **79%**. What is the most likely root cause?",
       options: [
         "`RandomHorizontalFlip` flips asymmetric clothing items like coats and sandals into opposite classes, injecting roughly 8% label noise into the FashionMNIST training set.",
         "Default `RandomResizedCrop` uses `scale=(0.08, 1.0)`, frequently cropping tiny unrecognisable fragments of $28 \\times 28$ garments and creating a severe train–test distribution mismatch.",
@@ -167,7 +167,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Interpreting Saliency Maps",
       difficulty: "hard",
-      question: "You compute a saliency map `|torch.autograd.grad(logp[0, pred], x)[0]|` for an MNIST digit `3` and notice bright saliency values on several **pure-black background pixels** (`x[0, 0, i, j] = 0`) right next to the open left side of the `3`. How should you interpret this?",
+      question: "You compute a saliency map `|torch.autograd.grad(logp[0, pred], x)[0]|` for a trained MNIST classifier's predicted class log-probability `logp[0, pred]` on a digit `3`, and notice bright saliency values on several **pure-black background pixels** (`x[0, 0, i, j] = 0`) right next to the open left side of the `3`. How should you interpret this?",
       options: [
         "It indicates a bug in `torch.autograd.grad`, because any input pixel with intensity `0` contributes zero to the forward dot product and therefore must have zero gradient.",
         "It reflects the magnitude of the first-layer `Conv2d` kernel weights stored at spatial coordinates `(i, j)`, which remain large regardless of whether the input pixel is bright or dark.",
@@ -201,7 +201,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "BatchNorm2d & Dropout2d Behaviour",
       difficulty: "medium",
-      question: "On FashionMNIST, `LeNet5_bndr` (`Conv -> BatchNorm2d -> ReLU -> Dropout2d -> MaxPool`) improved test accuracy from 87% to 88%. What occurs if you evaluate a single image (`batch_size=1`) while accidentally leaving `LeNet5_bndr` in `model.train()` mode?",
+      question: "Consider a CNN whose convolutional blocks follow the pattern `Conv2d -> BatchNorm2d -> ReLU -> Dropout2d(p=0.2) -> MaxPool2d`. What occurs if you evaluate a single image (`batch_size=1`) while accidentally leaving the model in `model.train()` mode?",
       options: [
         "Both `BatchNorm2d` and `Dropout2d` automatically detect `batch_size=1` and fall back to inference behaviour, so predictions stay deterministic while running statistics remain frozen.",
         "`BatchNorm2d` normalises using noisy single-image statistics and pollutes its running averages, while `Dropout2d` randomly zeroes whole channels and rescales survivors by $1/(1-p)$.",
@@ -318,9 +318,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "code",
       archetype: "param_count",
-      topic: "LeNet5_bndr Mixed-Layer Parameter Count",
+      topic: "Mixed-Layer CNN Parameter Count",
       difficulty: "medium",
-      question: "How many total **trainable** parameters does the `LeNet5_bndr` network below contain? (All `Conv2d` and `Linear` layers use default `bias=True`.)\n```python\nself.c1 = nn.Conv2d(1, 6, kernel_size=5, stride=1, padding=2)\nself.bn1 = nn.BatchNorm2d(6)\nself.dr1 = nn.Dropout2d(0.2)\nself.s2 = nn.MaxPool2d(2, 2)\nself.c3 = nn.Conv2d(6, 16, kernel_size=5, stride=1)\nself.bn2 = nn.BatchNorm2d(16)\nself.dr2 = nn.Dropout2d(0.2)\nself.s4 = nn.MaxPool2d(2, 2)\nself.l5 = nn.Linear(16 * 5 * 5, 10)\nself.out = nn.LogSoftmax(dim=1)\n```",
+      question: "How many total **trainable** parameters does the CNN architecture below contain? (All `Conv2d` and `Linear` layers use default `bias=True`.)\n```python\nself.c1 = nn.Conv2d(1, 6, kernel_size=5, stride=1, padding=2)\nself.bn1 = nn.BatchNorm2d(6)\nself.dr1 = nn.Dropout2d(0.2)\nself.s2 = nn.MaxPool2d(2, 2)\nself.c3 = nn.Conv2d(6, 16, kernel_size=5, stride=1)\nself.bn2 = nn.BatchNorm2d(16)\nself.dr2 = nn.Dropout2d(0.2)\nself.s4 = nn.MaxPool2d(2, 2)\nself.l5 = nn.Linear(16 * 5 * 5, 10)\nself.out = nn.LogSoftmax(dim=1)\n```",
       options: [
         "`6,626`",
         "`6,670`",
@@ -422,7 +422,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Softmax + CrossEntropyLoss Double Normalisation Bug",
       difficulty: "hard",
-      question: "A student modifies `LeNet5` for 10-class MNIST by replacing `nn.LogSoftmax(dim=1)` with `nn.Softmax(dim=1)` at the end of `forward`, and switches the loss from `nn.NLLLoss()` to `nn.CrossEntropyLoss()`. What happens during training?",
+      question: "A student modifies a 10-class MNIST CNN classifier by replacing `nn.LogSoftmax(dim=1)` with `nn.Softmax(dim=1)` at the end of `forward`, and switches the loss from `nn.NLLLoss()` to `nn.CrossEntropyLoss()`. What happens during training?",
       options: [
         "PyTorch raises a `ValueError` on the first batch because `nn.CrossEntropyLoss()` checks that inputs are unbounded logits and rejects tensors summing to `1.0`.",
         "Training is mathematically unchanged because `nn.CrossEntropyLoss()` detects that probabilities already sum to `1.0` and skips its internal `LogSoftmax` step.",
@@ -439,14 +439,14 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Debugging Unbatched Tensor & Missing Input Grad",
       difficulty: "medium",
-      question: "A student retrieves one test sample `img, label = test_dataset[0]` (where `img` has shape `(1, 28, 28)` and `requires_grad=False`) and runs the following saliency snippet on `LeNet5_bndr`:\n```python\nmodel.eval()\nlogp = model(img)\npred = logp.argmax(dim=1).item()\nsaliency = torch.autograd.grad(logp[0, pred], img)[0]\n```\nWhich **pair** of bugs causes this snippet to fail?",
+      question: "A student retrieves one test sample `img, label = test_dataset[0]` (where `img` is a `float32` tensor of shape `(1, 28, 28)` with `requires_grad=False`) and runs the following saliency snippet on a trained CNN `model` containing `Conv2d` and `BatchNorm2d` layers:\n```python\nmodel.eval()\nlogp = model(img)\npred = logp.argmax(dim=1).item()\nsaliency = torch.autograd.grad(logp[0, pred], img)[0]\n```\nWhich **pair** of bugs causes this snippet to fail?",
       options: [
         "`img` lacks a leading batch dimension (3D instead of 4D), and `model.eval()` disables autograd tracking so `logp` has no `grad_fn` for backpropagation.",
         "`img` lacks a leading batch dimension (3D `(1, 28, 28)` instead of 4D `(1, 1, 28, 28)`), and `img` has `requires_grad=False` so `autograd.grad` cannot differentiate w.r.t. `img`.",
         "`logp.argmax(dim=1)` detaches `logp` from the computation graph, and `test_dataset[0]` returns a `uint8` tensor that `Conv2d` rejects before `autograd.grad` runs."
       ],
       answerIndex: 1,
-      explanation: "First, `img` is 3D `(1, 28, 28)` rather than 4D `(1, 1, 28, 28)`, so `BatchNorm2d` in `LeNet5_bndr` rejects it (and even without BatchNorm, `logp` would lack the batch axis for `argmax(dim=1)` and `logp[0, pred]`). Second, dataset tensors default to `requires_grad=False`, so `torch.autograd.grad(..., x)` raises a `RuntimeError` unless we prepare `x = img.unsqueeze(0).clone().detach().requires_grad_(True)`. Option A is false (`model.eval()` does not disable autograd); Option C is false (`argmax` only computes an integer index without detaching `logp`, and `ToTensor()` returns `float32`).",
+      explanation: "First, `img` is 3D `(1, 28, 28)` rather than 4D `(1, 1, 28, 28)`, so `BatchNorm2d` in `model` rejects it (and even without BatchNorm, `logp` would lack the batch axis for `argmax(dim=1)` and `logp[0, pred]`). Second, dataset tensors default to `requires_grad=False`, so `torch.autograd.grad(..., x)` raises a `RuntimeError` unless we prepare `x = img.unsqueeze(0).clone().detach().requires_grad_(True)`. Option A is false (`model.eval()` does not disable autograd); Option C is false (`argmax` only computes an integer index without detaching `logp`, and `ToTensor()` returns `float32`).",
       sourceSection: "## Excercise — Feature Maps, Activation Maximisation & Saliency Maps"
     }
   ]

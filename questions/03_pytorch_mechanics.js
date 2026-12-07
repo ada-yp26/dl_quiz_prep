@@ -97,9 +97,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "conceptual",
       archetype: "concept_mechanism",
-      topic: "On-the-Fly Masking in Custom ChestMNIST Dataset",
+      topic: "On-the-Fly Masking in a Custom Image Dataset",
       difficulty: "hard",
-      question: "In the Day 03 `ChestMNIST` inpainting dataset, `_get_mask()` generates random missing-pixel masks **inside `__getitem__`** instead of once inside `__init__`. What is the main trade-off of this design?",
+      question: "In a custom PyTorch image-inpainting `Dataset` (for `28 x 28` chest X-ray images), a helper method generates a random binary missing-pixel mask **inside `__getitem__`** each time an image is fetched, instead of pre-computing one fixed mask per image inside `__init__`. What is the main trade-off of this design?",
       options: [
         "Pre-computing masks in `__init__` would prevent `DataLoader(shuffle=True)` from randomising sample order across epochs, whereas `__getitem__` enables shuffling.",
         "PyTorch forbids calling random number generators like `torch.randint` inside `Dataset.__init__`, so dynamic masking in `__getitem__` is strictly required for code to run.",
@@ -116,7 +116,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Reconstruction FFN Output Activation & Loss",
       difficulty: "medium",
-      question: "When repurposing `simpleFFN` from MNIST classification to ChestMNIST pixel reconstruction (clean pixel intensities in $[0, 1]$), why do we switch to a `Sigmoid` output layer and `nn.MSELoss()`?",
+      question: "When adapting a feed-forward network from 10-class MNIST digit classification (raw logits + `nn.CrossEntropyLoss()`) to `28 x 28` (`784`-pixel) grayscale image reconstruction (clean pixel intensities in $[0, 1]$), why should the output layer and loss be switched to `784` units with a `Sigmoid` activation and `nn.MSELoss()`?",
       options: [
         "Each output predicts a continuous pixel intensity in $[0, 1]$: `Sigmoid` bounds predictions to match the target range, and `MSELoss` penalises continuous squared pixel error.",
         "`nn.MSELoss()` raises a `RuntimeError` if predictions fall outside $[0, 1]$, and `nn.CrossEntropyLoss()` cannot accept tensors with `784` output features.",
@@ -150,7 +150,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Lazy Transforms on Torchvision Datasets",
       difficulty: "hard",
-      question: "You load `train_ds = KMNIST(..., transform=Compose([ToTensor(), Normalize(mean, std)]))`. Inspecting `train_ds.data` shows `uint8` values in `[0, 255]`, whereas `next(iter(train_loader))[0]` is `float32` in `[-0.55, 2.32]` with `mean ≈ -0.036` and `std ≈ 0.974`. Why do they disagree, and why is the batch mean not *exactly* `0.0`?",
+      question: "You load `train_ds = KMNIST(..., transform=Compose([ToTensor(), Normalize(mean, std)]))` (using the full dataset `mean` and `std`) and wrap it in `train_loader = DataLoader(train_ds, batch_size=32, shuffle=True)`. Inspecting `train_ds.data` shows `uint8` values in `[0, 255]`, whereas `next(iter(train_loader))[0]` is `float32` in `[-0.55, 2.32]` with `mean ≈ -0.036` and `std ≈ 0.974`. Why do they disagree, and why is the batch mean not *exactly* `0.0`?",
       options: [
         "`ToTensor()` converts `.data` on disk rather than in memory, and `mean ≈ -0.036` indicates `Normalize` received the wrong grayscale channel count.",
         "`Compose(...)` runs lazily in `__getitem__` without mutating `.data`; a single 32-image batch naturally deviates slightly from dataset mean `0` and std `1`.",
@@ -165,9 +165,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "conceptual",
       archetype: "diagnosis_theory",
-      topic: "Blurry FFN Reconstructions on ChestMNIST",
+      topic: "Blurry FFN Reconstructions on Image Inpainting",
       difficulty: "hard",
-      question: "The ChestMNIST reconstruction FFN (`(150, 50, 50, 150)`) achieves very low MSE (`0.005` train, `0.006–0.007` val) and fills missing pixels, yet reconstructed X-rays look visibly **blurry** with weak fine detail. What explains this?",
+      question: "A `28 x 28` X-ray inpainting FFN (`784 -> 150 -> 50 -> 50 -> 150 -> 784`, `Mish` hidden activations, `Sigmoid` output, trained with `nn.MSELoss()`) achieves low MSE (`0.005` train, `0.006–0.007` val) and fills missing pixels, yet reconstructed X-rays look visibly **blurry** with weak fine detail. What explains this?",
       options: [
         "`0.006` validation MSE indicates severe underfitting; shrinking the middle bottleneck from `50` to `10` neurons will force sharper high-frequency anatomical edges.",
         "Using `Sigmoid` on the output layer compresses pixel contrasts toward `0.5`, mathematically preventing the network from outputting sharp dark or bright pixels.",
@@ -184,7 +184,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Sampling With Replacement in Random Pixel Masks",
       difficulty: "medium",
-      question: "In `ChestMNIST._get_mask`, to zero out `40%` (`313`) of the `784` pixels, the code draws `313` row indices and `313` column indices using `torch.randint(0, 28, ...)` and sets those positions to `0`. Yet inspecting a masked image shows slightly *fewer* than `313` zeroed pixels. Why?",
+      question: "To randomly zero out `40%` (`313`) of the `784` pixels in a `28 x 28` grayscale image, a dataset helper draws `313` row indices and `313` column indices using `torch.randint(0, 28, (313,))` and sets those `(row, col)` positions in the mask to `0`. Yet inspecting a masked image shows slightly *fewer* than `313` zeroed pixels. Why?",
       options: [
         "`torch.randint` samples coordinates **with replacement**, so duplicate `(row, col)` pairs collide and zero the same pixel more than once, leaving fewer unique masked pixels.",
         "`torch.randint(0, 28, ...)` excludes both `0` and `27`, leaving the outer border pixels permanently unmasked and reducing the total masked count.",
@@ -269,7 +269,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "Adding Channel & Batch Dimensions With unsqueeze()",
       difficulty: "medium",
-      question: "Raw ChestMNIST training images load as `raw_data` with shape `(78468, 28, 28)`. Trace:\n```python\ndata = raw_data.unsqueeze(1)    # Inside ChestMNIST.__init__\nsample = data[0]                # Single image\nbatched = sample.unsqueeze(0)   # Single-image inference\n```\nWhat are the exact shapes of `data`, `sample`, and `batched`?",
+      question: "A dataset of raw `28 x 28` grayscale images loads as `raw_data` with shape `(78468, 28, 28)`. Trace:\n```python\ndata = raw_data.unsqueeze(1)    # Add channel dimension\nsample = data[0]                # Single image\nbatched = sample.unsqueeze(0)   # Single-image inference\n```\nWhat are the exact shapes of `data`, `sample`, and `batched`?",
       options: [
         "`(1, 78468, 28, 28)`, `(78468, 28, 28)`, `(1, 78468, 28, 28)`",
         "`(78468, 1, 28, 28)`, `(1, 28, 28)`, `(1, 1, 28, 28)`",
@@ -301,9 +301,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "code",
       archetype: "shape_trace",
-      topic: "ChestMNIST Reconstruction FFN Shape Trace",
+      topic: "Image Reconstruction FFN Shape Trace",
       difficulty: "medium",
-      question: "A single masked ChestMNIST image `img` has shape `(1, 28, 28)`. It is wrapped as `X = img.unsqueeze(0)` and passed into:\n```python\ndef forward(self, X):\n    x  = X.view(-1, 28 * 28)\n    h1 = F.mish(self.fc1(x))         # Linear(784, 150)\n    h2 = F.mish(self.fc2(h1))        # Linear(150, 50)\n    h3 = F.mish(self.fc3(h2))        # Linear(50, 50)\n    h4 = F.mish(self.fc4(h3))        # Linear(50, 150)\n    y  = torch.sigmoid(self.fc5(h4)) # Linear(150, 784)\n    return y.view(X.shape)\n```\nWhat are the shapes of `X`, `h2`, and the return tensor—and what happens if you pass `img` directly without `.unsqueeze(0)`?",
+      question: "A single masked `28 x 28` grayscale image `img` has shape `(1, 28, 28)`. It is wrapped as `X = img.unsqueeze(0)` and passed into:\n```python\ndef forward(self, X):\n    x  = X.view(-1, 28 * 28)\n    h1 = F.mish(self.fc1(x))         # Linear(784, 150)\n    h2 = F.mish(self.fc2(h1))        # Linear(150, 50)\n    h3 = F.mish(self.fc3(h2))        # Linear(50, 50)\n    h4 = F.mish(self.fc4(h3))        # Linear(50, 150)\n    y  = torch.sigmoid(self.fc5(h4)) # Linear(150, 784)\n    return y.view(X.shape)\n```\nWhat are the shapes of `X`, `h2`, and the return tensor—and what happens if you pass `img` directly without `.unsqueeze(0)`?",
       options: [
         "`(1, 1, 28, 28)`, `(1, 50)`, `(1, 1, 28, 28)`; passing `img` directly still runs via `view(-1, 784)` and returns `(1, 28, 28)`.",
         "`(1, 1, 28, 28)`, `(1, 50)`, `(1, 784)`; passing `img` directly raises a `RuntimeError` because `X.view(-1, 784)` requires a 4D tensor.",
@@ -318,9 +318,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "code",
       archetype: "param_count",
-      topic: "Trained ChestMNIST FFN Parameter Count",
+      topic: "Image Reconstruction FFN Parameter Count",
       difficulty: "medium",
-      question: "How many trainable parameters does the trained ChestMNIST reconstruction FFN have (`784 -> 150 -> 50 -> 50 -> 150 -> 784`, `bias=False` on all `nn.Linear` layers, `Mish` hidden activations, `Sigmoid` output)?",
+      question: "How many trainable parameters does a `28 x 28` image reconstruction FFN with architecture `784 -> 150 -> 50 -> 50 -> 150 -> 784` (`bias=False` on all `nn.Linear` layers, `Mish` hidden activations, `Sigmoid` output) contain?",
       options: [
         "`252,700`",
         "`253,884`",
@@ -335,9 +335,9 @@ window.QUIZ_BANK.push({
       type: "mcq",
       category: "code",
       archetype: "param_count",
-      topic: "Default ChestMNIST FFN With bias=True",
+      topic: "Reconstruction FFN With bias=True",
       difficulty: "hard",
-      question: "The default ChestMNIST reconstruction FFN has architecture `784 -> 200 -> 100 -> 100 -> 200 -> 784` with `Mish` hidden activations and `Sigmoid` output. If **every** `nn.Linear` layer uses PyTorch's default `bias=True`, what is the exact total number of trainable parameters?",
+      question: "A `28 x 28` image reconstruction FFN has architecture `784 -> 200 -> 100 -> 100 -> 200 -> 784` with `Mish` hidden activations and a `Sigmoid` output. If **every** `nn.Linear` layer uses PyTorch's default `bias=True`, what is the exact total number of trainable parameters?",
       options: [
         "`363,600`",
         "`364,984`",
@@ -371,7 +371,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "Symmetric Reconstruction FFN Parameters & Memory",
       difficulty: "hard",
-      question: "Consider a symmetric ChestMNIST FFN `784 -> 64 -> 64 -> 784` with `Mish` and `Sigmoid` activations. What are its exact trainable parameter counts with `bias=False` vs `bias=True` on all `nn.Linear` layers, and approximately how much memory do the `bias=True` parameters occupy in `float32` (`4` bytes each)?",
+      question: "Consider a symmetric image reconstruction FFN `784 -> 64 -> 64 -> 784` with `Mish` and `Sigmoid` activations. What are its exact trainable parameter counts with `bias=False` vs `bias=True` on all `nn.Linear` layers, and approximately how much memory do the `bias=True` parameters occupy in `float32` (`4` bytes each)?",
       options: [
         "`104,448` (`bias=False`), `104,576` (`bias=True`), `≈ 0.42 MB` in `float32`",
         "`104,448` (`bias=False`), `105,360` (`bias=True`), `≈ 0.42 MB` in `float32`",
@@ -422,14 +422,14 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Checkpointing & Architecture Mismatch Bugs",
       difficulty: "hard",
-      question: "After training `model = simpleFFN(num_hidden=(150, 50, 50, 150))`, a student saves and reloads checkpoints:\n```python\ntorch.save(model.state_dict(), 'model.pth')\ntorch.save(model.state_dict(), 'optimiser.pth')\n\nmodel_new = simpleFFN(num_hidden=(200, 100, 100, 200))\nmodel_new.load_state_dict(torch.load('model.pth'))\n```\nWhat two bugs are present in this snippet?",
+      question: "After training an FFN `model = FFN(num_hidden=(150, 50, 50, 150))` (where `num_hidden` sets the hidden-layer widths) with an Adam `optimiser`, a student saves and reloads checkpoints:\n```python\ntorch.save(model.state_dict(), 'model.pth')\ntorch.save(model.state_dict(), 'optimiser.pth')\n\nmodel_new = FFN(num_hidden=(200, 100, 100, 200))\nmodel_new.load_state_dict(torch.load('model.pth'))\n```\nWhat two bugs are present in this snippet?",
       options: [
         "`torch.save` overwrites `'model.pth'` when saving twice in the same directory, and `load_state_dict` silently truncates `model_new` layers from `200` down to `150`.",
         "`torch.load('model.pth')` returns raw NumPy arrays that require `torch.tensor(...)`, and `load_state_dict` automatically switches `model_new` to `.eval()` mode.",
         "Line 2 saves `model.state_dict()` instead of `optimiser.state_dict()`, and `load_state_dict` raises a `RuntimeError` shape mismatch on `model_new`."
       ],
       answerIndex: 2,
-      explanation: "Two real bugs from the Day 03 notebook appear here: (1) saving `model.state_dict()` to `'optimiser.pth'` instead of `optimiser.state_dict()` loses Adam's state and `param_groups`; (2) `load_state_dict` requires exact tensor shape agreement, so loading `(150, 50, 50, 150)` weights into a `(200, 100, 100, 200)` instance raises a `RuntimeError` size mismatch (and note `load_state_dict` also leaves `model_new` in `.train()` mode). Options A and B are false.",
+      explanation: "Two bugs appear here: (1) saving `model.state_dict()` to `'optimiser.pth'` instead of `optimiser.state_dict()` loses Adam's state and `param_groups`; (2) `load_state_dict` requires exact tensor shape agreement, so loading `(150, 50, 50, 150)` weights into a `(200, 100, 100, 200)` instance raises a `RuntimeError` size mismatch (and note `load_state_dict` also leaves `model_new` in `.train()` mode). Options A and B are false.",
       sourceSection: "## 7. Save model to disk and load"
     },
     {
@@ -439,14 +439,14 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Debugging a Custom PyTorch Dataset",
       difficulty: "medium",
-      question: "Inspect the custom `Dataset` below, where `raw_imgs` has shape `(1000, 28, 28)`:\n```python\nclass BrokenChestDataset(Dataset):\n    def __init__(self, raw_imgs):\n        self.data = raw_imgs\n    def __getitem__(self, idx):\n        img = self.data[idx]\n        return img * 0.5, img\n```\nWhat two errors occur when wrapping this dataset in `DataLoader(ds, batch_size=32, shuffle=True)` and passing a batch into `nn.Conv2d(1, 16, kernel_size=3)`?",
+      question: "Inspect the custom `Dataset` below, where `raw_imgs` has shape `(1000, 28, 28)`:\n```python\nclass BrokenImageDataset(Dataset):\n    def __init__(self, raw_imgs):\n        self.data = raw_imgs\n    def __getitem__(self, idx):\n        img = self.data[idx]\n        return img * 0.5, img\n```\nWhat two errors occur when wrapping this dataset in `DataLoader(ds, batch_size=32, shuffle=True)` and passing a batch into `nn.Conv2d(1, 16, kernel_size=3)`?",
       options: [
         "`DataLoader` succeeds by inferring `len(self.data)` automatically, and `Conv2d` succeeds by broadcasting `(32, 28, 28)` into `(32, 1, 28, 28)`.",
         "Missing `__len__` causes `DataLoader` to return an empty iterator, and `img * 0.5` converts `self.data` to `float64`, causing a dtype error in `Conv2d`.",
         "Missing `__len__` raises `TypeError` in `RandomSampler`, and even after fixing it, `(32, 28, 28)` fails in `Conv2d(1, 16, 3)` because `C=32 != 1` without `unsqueeze(1)`."
       ],
       answerIndex: 2,
-      explanation: "First, `DataLoader(..., shuffle=True)` creates a `RandomSampler(ds)` that calls `len(ds)`, immediately raising `TypeError: object of type 'BrokenChestDataset' has no len()` until `def __len__(self): return len(self.data)` is added. Second, without `self.data = raw_imgs.unsqueeze(1)`, each item is `(28, 28)` so a batch of 32 is 3D `(32, 28, 28)`; `nn.Conv2d(1, 16, 3)` interprets a 3D input as an unbatched `(C, H, W)` image with `C=32 != 1`, raising a `RuntimeError`. Options A and B both misstate how `DataLoader` and `Conv2d` handle missing `__len__` and missing channel dimensions.",
+      explanation: "First, `DataLoader(..., shuffle=True)` creates a `RandomSampler(ds)` that calls `len(ds)`, immediately raising `TypeError: object of type 'BrokenImageDataset' has no len()` until `def __len__(self): return len(self.data)` is added. Second, without `self.data = raw_imgs.unsqueeze(1)`, each item is `(28, 28)` so a batch of 32 is 3D `(32, 28, 28)`; `nn.Conv2d(1, 16, 3)` interprets a 3D input as an unbatched `(C, H, W)` image with `C=32 != 1`, raising a `RuntimeError`. Options A and B both misstate how `DataLoader` and `Conv2d` handle missing `__len__` and missing channel dimensions.",
       sourceSection: "## 2. Create a custom dataset"
     }
   ]

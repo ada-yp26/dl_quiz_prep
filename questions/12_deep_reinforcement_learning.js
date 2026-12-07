@@ -115,14 +115,14 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Why Tabular Q-Learning Fails on Pixel State Spaces",
       difficulty: "medium",
-      question: "Why is tabular Q-learning fundamentally intractable for `(4, 84, 84)` Super Mario Bros observations, and what key capability does parameterising $Q_\\theta(s, a)$ with `MarioNet` introduce?",
+      question: "Why is tabular Q-learning fundamentally intractable for `(4, 84, 84)` pixel observations in a 2-action video-game environment, and what key capability does parameterising $Q_\\theta(s, a)$ with a convolutional Q-network introduce?",
       options: [
         "The number of distinct `(4, 84, 84)` pixel configurations is astronomical and cannot be stored or visited exhaustively; a CNN approximates $Q(s, a)$ compactly and generalises across visually similar states.",
         "Tabular Q-learning cannot represent discrete action spaces of size `2`, whereas a convolutional neural network maps continuous pixel tensors directly into continuous torque commands.",
-        "Tabular Q-learning is mathematically unable to satisfy the Bellman optimality equation in finite MDPs, whereas gradient descent on `MarioNet` is guaranteed to find the global optimum $Q^*$."
+        "Tabular Q-learning is mathematically unable to satisfy the Bellman optimality equation in finite MDPs, whereas gradient descent on a CNN Q-network is guaranteed to find the global optimum $Q^*$."
       ],
       answerIndex: 0,
-      explanation: "Even discretised `(4, 84, 84)` greyscale stacks span an unimaginably vast state space where almost every frame is visited at most once; a lookup table cannot store entries or transfer knowledge between two frames differing by 1 pixel. `MarioNet` learns shared spatial features that generalise Q-estimates across similar unseen frames. Option B is false (Mario has `2` discrete actions), and Option C reverses theoretical guarantees (tabular Q-learning converges to $Q^*$ in small finite MDPs, while DQN is an approximation).",
+      explanation: "Even discretised `(4, 84, 84)` greyscale stacks span an unimaginably vast state space where almost every frame is visited at most once; a lookup table cannot store entries or transfer knowledge between two frames differing by 1 pixel. A convolutional Q-network learns shared spatial features that generalise Q-estimates across similar unseen frames. Option B is false (the environment has `2` discrete actions), and Option C reverses theoretical guarantees (tabular Q-learning converges to $Q^*$ in small finite MDPs, while DQN is an approximation).",
       sourceSection: "## Types of (Deep) RL algorithms"
     },
     {
@@ -132,7 +132,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Super Mario Bros Preprocessing Wrapper Design",
       difficulty: "medium",
-      question: "In the Super Mario Bros DDQN preprocessing pipeline (`JoypadSpace`, `SkipFrame(4)`, `GrayScaleObservation`, `ResizeObservation(84)`, `FrameStack(4)`), which wrapper specifically restores approximate Markovianity by allowing the CNN to infer velocity and motion direction?",
+      question: "In a pixel-based Double DQN preprocessing pipeline (`SkipFrame(4)`, `GrayScaleObservation`, `ResizeObservation(84)`, `FrameStack(4)`), which wrapper specifically restores approximate Markovianity by allowing the CNN to infer velocity and motion direction?",
       options: [
         "`FrameStack(4)`, because stacking 4 consecutive skipped frames into `(4, 84, 84)` exposes temporal motion cues absent from any single static frame.",
         "`SkipFrame(4)`, because repeating the chosen action for 4 consecutive frames automatically encodes Mario's horizontal and vertical velocity into the summed scalar reward.",
@@ -149,7 +149,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Moving-Target Instability Without a Frozen Target Network",
       difficulty: "hard",
-      question: "Suppose you remove the frozen `self.target` copy (normally synced every `sync_every = 1e4` steps) and compute both `td_est` and `td_tgt` from the live `self.prediction` network updated at every step. Why does training frequently oscillate or diverge?",
+      question: "In a Deep Q-Network (DQN) trained with Adam (`lr=2.5e-4`), suppose you remove the frozen `self.target` copy (normally synced from the online network every `sync_every = 1e4` steps) and compute both `td_est` and `td_tgt` from the live `self.prediction` network updated at every step. Why does training frequently oscillate or diverge?",
       options: [
         "Because `SmoothL1Loss` produces zero gradient whenever both `td_est` and `td_tgt` originate from weights inside the same PyTorch `nn.Module`.",
         "Each update pushing $Q_\\theta(S_t, A_t)$ toward its target also shifts $Q_\\theta(S_{t+1}, a')$ for correlated states, causing chasing oscillations.",
@@ -166,7 +166,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "SmoothL1Loss (Huber) vs MSELoss in DDQN",
       difficulty: "medium",
-      question: "Why does the Mario DDQN agent minimise `nn.SmoothL1Loss()` (Huber loss) between `td_est` and `td_tgt` instead of `nn.MSELoss()`?",
+      question: "Why does a Double DQN agent typically minimise `nn.SmoothL1Loss()` (Huber loss) between `td_est` and `td_tgt` instead of `nn.MSELoss()`?",
       options: [
         "`SmoothL1Loss` automatically zeroes out the loss on terminal transitions where `done == True`, eliminating the need for `(1 - done.float())`.",
         "`MSELoss` is undefined for negative TD errors `td_est - td_tgt < 0`, whereas `SmoothL1Loss` handles signed errors across all real numbers.",
@@ -183,7 +183,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Diagnosing Discount Factor & Exploration Collapse",
       difficulty: "hard",
-      question: "During two separate ablations of the Mario DDQN agent: (A) `gamma` is set to `0.0` (with normal $\\epsilon$-decay), and (B) `exploration_rate` is fixed to `0.0` from step `0` (with `gamma = 0.9`). What distinct failure mode occurs in each run?",
+      question: "During two separate ablations of an $\\epsilon$-greedy Double DQN agent (`td_target = r + (1 - done) * gamma * Q_target(...)`): (A) `gamma` is set to `0.0` (with normal $\\epsilon$-decay), and (B) `exploration_rate` is fixed to `0.0` from step `0` (with `gamma = 0.9`). What distinct failure mode occurs in each run?",
       options: [
         "Run (A) becomes myopic, ignoring delayed penalties beyond 1 step; Run (B) exploits random initial Q-values and gets stuck without discovering better trajectories.",
         "Run (A) causes Q-values to diverge to $+\\infty$ because the geometric series fails to converge; Run (B) explores uniformly at random forever and never exploits its learned Q-network.",
@@ -200,7 +200,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Target Network Sync Frequency Trade-off",
       difficulty: "hard",
-      question: "In Mario DDQN, `self.target` is synchronised with `self.prediction` every `sync_every = 1e4` steps. What happens if `sync_every` is set way too small (e.g., `1`) versus way too large (e.g., `1e8`)?",
+      question: "In a Double DQN agent, the frozen target network `self.target` (`requires_grad=False`) is synchronised with `self.prediction` every `sync_every = 1e4` steps. What happens if `sync_every` is set way too small (e.g., `1`) versus way too large (e.g., `1e8`)?",
       options: [
         "`sync_every = 1` slows down credit propagation across episodes without affecting stability, whereas `sync_every = 1e8` causes immediate moving-target divergence on step 100.",
         "`sync_every = 1` removes target stationarity and reintroduces moving-target instability, whereas `sync_every = 1e8` freezes targets at stale initial weights so value improvements propagate extremely slowly.",
@@ -217,7 +217,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Online DQN Without Experience Replay: Failure Analysis",
       difficulty: "hard",
-      question: "If you remove the Experience Replay buffer from Mario DDQN and instead perform a gradient update on every consecutive transition `(s_t, a_t, r_t, s_{t+1}, done)` online as Mario plays, which combination of failure mechanisms occurs?",
+      question: "If you remove the Experience Replay buffer from a pixel-based Double DQN agent and instead perform a gradient update on every consecutive transition `(s_t, a_t, r_t, s_{t+1}, done)` online as the agent plays, which combination of failure mechanisms occurs?",
       options: [
         "The Bellman target becomes identically zero because `done` is rarely `True`, and the target network weights diverge because `load_state_dict` cannot run without a deque.",
         "Consecutive frames violate SGD's i.i.d. assumption (causing correlated, biased updates), recent corridors overwrite earlier Q-values, and policy-data feedback loops destabilise training.",
@@ -234,7 +234,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "Wrapper Pipeline & Replay Mini-Batch Shapes",
       difficulty: "medium",
-      question: "A raw Super Mario Bros frame has shape `(240, 256, 3)` (`H x W x RGB`). After wrapping the environment with `SkipFrame(4)`, `GrayScaleObservation`, `ResizeObservation(84)`, and `FrameStack(4)`, you sample a replay batch of `batch_size = 32` transitions. What are the shapes of a single observation `state` and the batched tensor `states`?",
+      question: "A raw RGB game frame has shape `(240, 256, 3)` (`H x W x RGB`). For input to a PyTorch `nn.Conv2d` Q-network, the environment is wrapped with `SkipFrame(4)` (repeats each action 4 steps), `GrayScaleObservation` (single-channel greyscale), `ResizeObservation(84)` (resizes spatial dimensions to `84 x 84`), and `FrameStack(4)` (stacks 4 consecutive frames along the channel axis). After sampling a replay batch of `batch_size = 32` transitions, what are the shapes of a single observation `state` and the batched tensor `states`?",
       options: [
         "`state`: `(84, 84, 4)`, `states`: `(32, 84, 84, 4)`",
         "`state`: `(4, 240, 256)`, `states`: `(32, 4, 240, 256)`",
@@ -251,7 +251,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "MarioNet 3-Layer Convolutional Backbone Shape Trace",
       difficulty: "medium",
-      question: "In `MarioNet`, a replay batch `x` of shape `(32, 4, 84, 84)` passes through the convolutional backbone (all layers use defaults `padding=0, dilation=1`):\n```python\nnn.Sequential(\n    nn.Conv2d(4, 32, kernel_size=8, stride=4),\n    nn.ReLU(),\n    nn.Conv2d(32, 64, kernel_size=4, stride=2),\n    nn.ReLU(),\n    nn.Conv2d(64, 64, kernel_size=3, stride=1),\n    nn.ReLU()\n)\n```\nWhat are the spatial shapes after Conv1, Conv2, and Conv3 respectively?",
+      question: "In a DQN convolutional backbone, a replay batch `x` of shape `(32, 4, 84, 84)` passes through the layers below (all layers use defaults `padding=0, dilation=1`):\n```python\nnn.Sequential(\n    nn.Conv2d(4, 32, kernel_size=8, stride=4),\n    nn.ReLU(),\n    nn.Conv2d(32, 64, kernel_size=4, stride=2),\n    nn.ReLU(),\n    nn.Conv2d(64, 64, kernel_size=3, stride=1),\n    nn.ReLU()\n)\n```\nWhat are the spatial shapes after Conv1, Conv2, and Conv3 respectively?",
       options: [
         "`(32, 32, 20, 20)` $\\to$ `(32, 64, 9, 9)` $\\to$ `(32, 64, 7, 7)`",
         "`(32, 32, 21, 21)` $\\to$ `(32, 64, 10, 10)` $\\to$ `(32, 64, 8, 8)`",
@@ -268,7 +268,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "MarioNet Flatten, Linear Head & Action Indexing Trace",
       difficulty: "medium",
-      question: "Continuing from `MarioNet`'s Conv3 output `feat` of shape `(32, 64, 7, 7)` inside `td_estimate` (`action` has shape `(32,)`):\n```python\nflat = nn.Flatten()(feat)\nq_all = nn.Linear(512, 2)(F.relu(nn.Linear(3136, 512)(flat)))\ncurrent_Q = q_all[np.arange(0, 32), action]\n```\nWhat are the exact shapes of `flat`, `q_all`, and `current_Q`?",
+      question: "Given a DQN convolutional backbone output `feat` of shape `(32, 64, 7, 7)` and an integer `action` tensor of shape `(32,)` with values in `{0, 1}`:\n```python\nflat = nn.Flatten()(feat)\nq_all = nn.Linear(512, 2)(F.relu(nn.Linear(3136, 512)(flat)))\ncurrent_Q = q_all[np.arange(0, 32), action]\n```\nWhat are the exact shapes of `flat`, `q_all`, and `current_Q`?",
       options: [
         "`flat`: `(32, 448)`, `q_all`: `(32, 2)`, `current_Q`: `(32, 2)`",
         "`flat`: `(32, 3136)`, `q_all`: `(32, 2)`, `current_Q`: `(32,)`",
@@ -285,7 +285,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "Double DQN td_target Tensor Shapes",
       difficulty: "hard",
-      question: "In DDQN `td_target(reward, next_state, done)` with `batch_size = 32`, `action_dim = 2`, `next_state`: `(32, 4, 84, 84)`, `reward`: `(32,)`, and `done`: `(32,)`:\n```python\nnext_state_Q = self.net(next_state, model='online')\nbest_action  = torch.argmax(next_state_Q, axis=1)\nnext_Q = self.net(next_state, model='target')[np.arange(0, 32), best_action]\ntarget = (reward + (1 - done.float()) * self.gamma * next_Q).float()\n```\nWhat are the shapes of `next_state_Q`, `best_action`, `next_Q`, and `target`?",
+      question: "In a Double DQN `td_target(reward, next_state, done)` method where `self.net` maps `(B, 4, 84, 84) -> (B, 2)` (`batch_size = 32`, `action_dim = 2`, `next_state`: `(32, 4, 84, 84)`, `reward`: `(32,)`, `done`: `(32,)`):\n```python\nnext_state_Q = self.net(next_state, model='online')\nbest_action  = torch.argmax(next_state_Q, axis=1)\nnext_Q = self.net(next_state, model='target')[np.arange(0, 32), best_action]\ntarget = (reward + (1 - done.float()) * self.gamma * next_Q).float()\n```\nWhat are the shapes of `next_state_Q`, `best_action`, `next_Q`, and `target`?",
       options: [
         "`(32, 2)`, `(32, 1)`, `(32, 2)`, `(32, 2)`",
         "`(32, 2)`, `(2,)`, `(32,)`, `(32,)`",
@@ -302,7 +302,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "Full Single-State Inference Shape Trace in act()",
       difficulty: "medium",
-      question: "Inside `Mario.act(state)`, a single stacked observation `state` has shape `(4, 84, 84)`. With `padding=0, dilation=1` on all convolutions, what are the exact shapes of `x1`, `x2`, `x3`, `fl`, and the return type of `a`?\n```python\nstate = state.unsqueeze(0)\nx1 = conv1(state)          # Conv2d(4, 32, k=8, s=4)\nx2 = conv2(F.relu(x1))     # Conv2d(32, 64, k=4, s=2)\nx3 = conv3(F.relu(x2))     # Conv2d(64, 64, k=3, s=1)\nfl = flatten(F.relu(x3))   # nn.Flatten()\nq  = fc2(F.relu(fc1(fl)))  # Linear(3136, 512) -> Linear(512, 2)\na  = torch.argmax(q, axis=1).item()\n```",
+      question: "Inside a DQN agent's greedy action-selection method `act(state)`, a single stacked observation `state` has shape `(4, 84, 84)`. With `padding=0, dilation=1` on all convolutions, what are the exact shapes of `x1`, `x2`, `x3`, `fl`, and the return type of `a`?\n```python\nstate = state.unsqueeze(0)\nx1 = conv1(state)          # Conv2d(4, 32, k=8, s=4)\nx2 = conv2(F.relu(x1))     # Conv2d(32, 64, k=4, s=2)\nx3 = conv3(F.relu(x2))     # Conv2d(64, 64, k=3, s=1)\nfl = flatten(F.relu(x3))   # nn.Flatten()\nq  = fc2(F.relu(fc1(fl)))  # Linear(3136, 512) -> Linear(512, 2)\na  = torch.argmax(q, axis=1).item()\n```",
       options: [
         "`x1`: `(1, 32, 21, 21)`, `x2`: `(1, 64, 10, 10)`, `x3`: `(1, 64, 8, 8)`, `fl`: `(1, 4096)`, `a`: Python `int`",
         "`x1`: `(1, 32, 20, 20)`, `x2`: `(1, 64, 9, 9)`, `x3`: `(1, 64, 7, 7)`, `fl`: `(3136,)`, `a`: `torch.Tensor` of shape `(1,)`",
@@ -319,7 +319,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "MarioNet Conv1 + Conv2 Parameter Count",
       difficulty: "medium",
-      question: "How many trainable parameters are in the first two convolutional layers of `MarioNet` combined (both use default `bias=True`, and `ReLU` has 0 parameters)?\n```python\nnn.Conv2d(in_channels=4, out_channels=32, kernel_size=8, stride=4, bias=True)\nnn.Conv2d(in_channels=32, out_channels=64, kernel_size=4, stride=2, bias=True)\n```",
+      question: "How many trainable parameters are in the first two convolutional layers of this DQN backbone combined (both use default `bias=True`, and `ReLU` has 0 parameters)?\n```python\nnn.Conv2d(in_channels=4, out_channels=32, kernel_size=8, stride=4, bias=True)\nnn.Conv2d(in_channels=32, out_channels=64, kernel_size=4, stride=2, bias=True)\n```",
       options: [
         "`41,056`",
         "`40,960`",
@@ -336,7 +336,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "MarioNet Complete 3-Conv Backbone Parameter Count",
       difficulty: "hard",
-      question: "Compute the exact total trainable parameters across all three convolutional layers of `MarioNet` (`bias=True` for all layers; `ReLU` has 0 parameters):\n- `Conv2d(4, 32, kernel_size=8, stride=4)`\n- `Conv2d(32, 64, kernel_size=4, stride=2)`\n- `Conv2d(64, 64, kernel_size=3, stride=1)`",
+      question: "Compute the exact total trainable parameters across all three convolutional layers of this DQN backbone (`bias=True` for all layers; `ReLU` has 0 parameters):\n- `Conv2d(4, 32, kernel_size=8, stride=4)`\n- `Conv2d(32, 64, kernel_size=4, stride=2)`\n- `Conv2d(64, 64, kernel_size=3, stride=1)`",
       options: [
         "`77,824`",
         "`77,984`",
@@ -353,7 +353,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "MarioNet Linear Head Trainable Parameters (Prediction vs Target)",
       difficulty: "hard",
-      question: "In DDQN `MarioNet`, both `self.prediction` (trainable) and `self.target` (`p.requires_grad = False`) contain the linear head below (default `bias=True`; `Flatten` and `ReLU` have 0 parameters):\n```python\nnn.Sequential(nn.Flatten(), nn.Linear(3136, 512), nn.ReLU(), nn.Linear(512, 2))\n```\nHow many **trainable** parameters does `MarioNet` hold across this linear head?",
+      question: "In a Double DQN module containing both `self.prediction` (trainable) and `self.target` (`p.requires_grad = False`), each network ends with the linear head below (default `bias=True`; `Flatten` and `ReLU` have 0 parameters):\n```python\nnn.Sequential(nn.Flatten(), nn.Linear(3136, 512), nn.ReLU(), nn.Linear(512, 2))\n```\nHow many **trainable** parameters does the full Double DQN module hold across this linear head?",
       options: [
         "`1,606,656`",
         "`3,214,340`",
@@ -370,7 +370,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "Full DDQN MarioNet Parameter Audit (Trainable vs Frozen)",
       difficulty: "hard",
-      question: "In `MarioNet`, `self.prediction` has `77,984` convolutional parameters and `1,607,170` linear-head parameters, while `self.target = copy.deepcopy(self.prediction)` sets `p.requires_grad = False` for all its weights. What are the exact **trainable**, **frozen**, and **total stored** parameter counts, and which layer dominates `self.prediction`?",
+      question: "A Double DQN module contains `self.prediction` built from `Conv2d(4, 32, k=8, s=4)` $\\to$ `Conv2d(32, 64, k=4, s=2)` $\\to$ `Conv2d(64, 64, k=3, s=1)` (`77,984` convolutional parameters total) followed by `Flatten()` $\\to$ `Linear(3136, 512)` $\\to$ `Linear(512, 2)` (`1,607,170` linear-head parameters total, all `bias=True`), plus a frozen copy `self.target = copy.deepcopy(self.prediction)` with `p.requires_grad = False`. What are the exact **trainable**, **frozen**, and **total stored** parameter counts, and which single layer dominates `self.prediction`?",
       options: [
         "`1,685,154` trainable, `1,685,154` frozen, `3,370,308` total; `nn.Linear(3136, 512)` alone holds ~95.3% (`1,606,144`) due to dense spatial-to-hidden connections.",
         "`3,370,308` trainable, `0` frozen, `3,370,308` total; `Conv2d(64, 64, k=3)` dominates because convolutional filters are replicated across every spatial location.",
@@ -404,7 +404,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Missing @torch.no_grad() and requires_grad=False on Target Network",
       difficulty: "hard",
-      question: "A student forgets BOTH `@torch.no_grad()` on `td_target` AND `p.requires_grad = False` on `self.target`, while initialising `Adam(self.net.parameters(), lr=2.5e-4)`. What happens during `loss = loss_fn(td_est, td_tgt); loss.backward(); optimizer.step()`?",
+      question: "In a Double DQN where `self.net` holds both `self.prediction` and `self.target = copy.deepcopy(self.prediction)` as registered submodules, a student forgets BOTH `@torch.no_grad()` on `td_target` AND `p.requires_grad = False` on `self.target`, while initialising `optimizer = Adam(self.net.parameters(), lr=2.5e-4)` and `loss_fn = nn.SmoothL1Loss()`. What happens during `loss = loss_fn(td_est, td_tgt); loss.backward(); optimizer.step()`?",
       options: [
         "`loss.backward()` immediately raises a `RuntimeError` because `nn.SmoothL1Loss` forbids both its prediction and target inputs from having `requires_grad=True`.",
         "Gradients flow through `td_tgt` into `self.target` and Adam updates it every step, breaking target stationarity and wasting autograd memory.",
@@ -421,7 +421,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Missing .unsqueeze(0) in act() & nn.Flatten Crash",
       difficulty: "hard",
-      question: "Inside `Mario.act(state)`, `state` has shape `(4, 84, 84)`. A student omits `state = state.unsqueeze(0)` and calls `self.net(state, model='online')` directly. What happens inside `MarioNet`?",
+      question: "A DQN Q-network is defined as:\n```python\nq_net = nn.Sequential(\n    nn.Conv2d(4, 32, kernel_size=8, stride=4), nn.ReLU(),\n    nn.Conv2d(32, 64, kernel_size=4, stride=2), nn.ReLU(),\n    nn.Conv2d(64, 64, kernel_size=3, stride=1), nn.ReLU(),\n    nn.Flatten(),\n    nn.Linear(3136, 512), nn.ReLU(),\n    nn.Linear(512, 2)\n)\n```\nGiven a single unbatched observation `state` of shape `(4, 84, 84)`, a student omits `state = state.unsqueeze(0)` and calls `q_net(state)` directly. What happens at runtime?",
       options: [
         "The first `Conv2d` immediately raises a `RuntimeError` because PyTorch's `nn.Conv2d` strictly rejects 3D `(C, H, W)` tensors without a batch dimension.",
         "It succeeds and returns a 1D tensor of shape `(2,)`, which later crashes `torch.argmax(q, axis=1)` with an `IndexError` on `axis=1`.",
@@ -438,11 +438,11 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Burn-in Guard & Evaluation Exploration Rate Bugs",
       difficulty: "medium",
-      question: "What exact failure occurs in each of these two Mario DDQN snippets?\n```python\n# Snippet 1: Training loop (batch_size=32, memory starts empty)\nfor step in range(10000):\n    mario.cache(state, next_state, action, reward, done)\n    q, loss = mario.learn()  # immediately calls random.sample(self.memory, 32)\n\n# Snippet 2: Replaying / evaluating a trained checkpoint\nmario.load(checkpoint_path)  # restores weights; exploration_rate remains 0.1\naction = mario.act(state)\n```",
+      question: "What exact failure occurs in each of these two Double DQN snippets (where `act()` uses $\\epsilon$-greedy selection with `self.exploration_rate`)?\n```python\n# Snippet 1: Training loop (batch_size=32, memory starts empty)\nfor step in range(10000):\n    agent.cache(state, next_state, action, reward, done)\n    q, loss = agent.learn()  # immediately calls random.sample(self.memory, 32)\n\n# Snippet 2: Evaluating a trained checkpoint\nagent.load(checkpoint_path)  # restores weights; exploration_rate remains 0.1\naction = agent.act(state)\n```",
       options: [
         "Snippet 1 silently samples with replacement and overfits step 0; Snippet 2 crashes with an `AttributeError` because `exploration_rate` must be deleted before calling `act()`.",
         "Snippet 1 raises `ValueError` on step 0 (`len(memory) < 32`, missing `burnin` guard); Snippet 2 takes random actions 10% of the time unless `exploration_rate = 0` is set.",
-        "Snippet 1 causes an infinite loop waiting for `memory` to reach 32 transitions; Snippet 2 freezes Mario in place because `exploration_rate = 0.1` disables greedy `argmax` selection."
+        "Snippet 1 causes an infinite loop waiting for `memory` to reach 32 transitions; Snippet 2 freezes the agent in place because `exploration_rate = 0.1` disables greedy `argmax` selection."
       ],
       answerIndex: 1,
       explanation: "In Snippet 1, `random.sample(self.memory, 32)` samples *without* replacement, so calling it on step `0` when `len(self.memory) == 1 < 32` immediately raises `ValueError: Sample larger than population or is negative`; `learn()` must guard with `if self.curr_step < self.burnin: return None, None` (with `burnin >= batch_size`). In Snippet 2, leaving `exploration_rate = 0.1` causes the evaluated agent to act randomly 10% of the time instead of executing its greedy policy (`exploration_rate = 0`). Option A is wrong because `random.sample` never samples with replacement and `act()` reads `exploration_rate` normally. Option C is wrong because `random.sample` raises immediately rather than looping, and `0.1` still selects greedy actions 90% of the time.",

@@ -48,7 +48,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Generator & Discriminator Output Activations",
       difficulty: "medium",
-      question: "In the course's MNIST GAN, why are real images preprocessed with `transforms.Normalize(mean=(0.5), std=(0.5))` while `Generator` ends with `torch.tanh` and `Discriminator` ends with `torch.sigmoid`?",
+      question: "In a vanilla MNIST GAN trained with `nn.BCELoss()`, real images are converted to `[0, 1]` via `ToTensor()` and then preprocessed with `transforms.Normalize(mean=(0.5,), std=(0.5,))`, while the Generator ends with `torch.tanh` and the Discriminator ends with `torch.sigmoid`. Why are these normalisation and output activations paired this way?",
       options: [
         "`Normalize(0.5, 0.5)` maps pixels to `[0, 1]` for `BCELoss`, while `tanh` prevents vanishing gradients in `Generator` and `sigmoid` rescales discriminator logits into `[-1, 1]`.",
         "`tanh` and `sigmoid` are mathematically interchangeable on MNIST; `tanh` is chosen solely to centre hidden gradients while `Normalize(0.5, 0.5)` keeps pixel variance equal to `1.0`.",
@@ -65,7 +65,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "LeakyReLU & Dropout in GANs",
       difficulty: "medium",
-      question: "Why does the MNIST GAN use `nn.LeakyReLU(0.2)` rather than standard `nn.ReLU()` in its hidden layers, and why is `nn.Dropout(0.3)` placed specifically in the `Discriminator`?",
+      question: "Why do standard GAN architectures often use `nn.LeakyReLU(0.2)` rather than `nn.ReLU()` in their hidden layers, and why is `nn.Dropout(0.3)` commonly placed in the Discriminator?",
       options: [
         "`LeakyReLU(0.2)` preserves non-zero negative-side gradients from $D$ to $G$, while `Dropout(0.3)` regularises $D$ so it does not overpower $G$.",
         "`LeakyReLU(0.2)` bounds hidden activations symmetrically inside `(-0.2, 1.0)` to match `tanh`, while `Dropout(0.3)` accelerates $D$'s convergence toward `D_Loss = 0`.",
@@ -82,7 +82,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Non-Saturating Generator Objective",
       difficulty: "hard",
-      question: "In the theoretical min-max game, $G$ minimises $\\mathbb{E}_z[\\log(1 - D(G(z)))]$, yet in practice `G_train` minimises $-\\mathbb{E}_z[\\log D(G(z))]$ via `BCELoss(D(x_fake), ones)`. Why is this reformulation preferred?",
+      question: "In the theoretical min-max game, $G$ minimises $\\mathbb{E}_z[\\log(1 - D(G(z)))]$, yet in practice the Generator update step minimises $-\\mathbb{E}_z[\\log D(G(z))]$ via `BCELoss(D(x_fake), ones)`. Why is this reformulation preferred?",
       options: [
         "Because $\\log(1 - D(G(z)))$ is non-differentiable at the Nash equilibrium $D(G(z)) = 0.5$, whereas $-\\log D(G(z))$ remains smooth across the entire interval $(0, 1)$.",
         "Because early in training when $D(G(z)) \\approx 0$, $\\log(1 - D(G(z)))$ is nearly flat (vanishing gradients), whereas $-\\log D(G(z))$ provides much steeper gradients to train $G$.",
@@ -119,11 +119,11 @@ window.QUIZ_BANK.push({
       question: "In a Conditional GAN (cGAN), why must the conditioning label $c$ be fed into **both** $G(z, c)$ and $D(x, c)$ rather than only into $G(z, c)$?",
       options: [
         "If $D$ never sees $c$, $D(x)$ only judges whether $x$ looks like *any* real image, giving $G$ zero gradient penalty for ignoring $c$ and generating the easiest class.",
-        "If $D$ never sees $c$, `D_train` cannot compute a 10-class cross-entropy classification loss alongside binary `BCELoss` to update the Discriminator's weights.",
+        "If $D$ never sees $c$, the Discriminator step cannot compute a 10-class cross-entropy classification loss alongside binary `BCELoss` to update the Discriminator's weights.",
         "Supplying $c$ to $D$ is only required to match the input tensor dimensionality of $G$ so both networks can share the same `Adam` optimiser state."
       ],
       answerIndex: 0,
-      explanation: "Conditioning $D$ on $c$ forces $D(x, c)$ to verify both visual realism *and* consistency with label $c$. Without $c$ in $D$, $G$ can minimise `G_Loss` by ignoring $c$ completely and outputting any realistic digit. Option B confuses cGAN with auxiliary-classifier GANs (our cGAN still uses binary `BCELoss`), and Option C is false (`G` and `D` have different input widths and separate optimisers).",
+      explanation: "Conditioning $D$ on $c$ forces $D(x, c)$ to verify both visual realism *and* consistency with label $c$. Without $c$ in $D$, $G$ can minimise `G_Loss` by ignoring $c$ completely and outputting any realistic digit. Option B confuses cGAN with auxiliary-classifier GANs (a standard cGAN still uses binary `BCELoss`), and Option C is false (`G` and `D` have different input widths and separate optimisers).",
       sourceSection: "## Conditional Generative Adversarial Networks (cGANs)"
     },
     {
@@ -135,7 +135,7 @@ window.QUIZ_BANK.push({
       difficulty: "hard",
       question: "In a vanilla GAN, when the Discriminator reaches its theoretical optimum $D^*(x)$, what statistical divergence does the min-max objective reduce to, and why does this cause gradient issues early in training?",
       options: [
-        "Forward KL divergence $D_{KL}(p_{\\text{data}} \\Vert{} p_G)$, which blows up to $+\\infty$ whenever $p_{\\text{data}}(x) > 0$ and destabilises `G_train` with exploding gradients.",
+        "Forward KL divergence $D_{KL}(p_{\\text{data}} \\Vert{} p_G)$, which blows up to $+\\infty$ whenever $p_{\\text{data}}(x) > 0$ and destabilises Generator updates with exploding gradients.",
         "Jensen-Shannon Divergence $\\text{JSD}(p_{\\text{data}} \\Vert{} p_G)$, which saturates at $\\ln 2$ with zero gradient when $p_{\\text{data}}$ and $p_G$ have disjoint supports.",
         "Reverse KL divergence $D_{KL}(p_G \\Vert{} p_{\\text{data}})$, which stays smooth on disjoint supports but forces $G$ to average across every digit class into blurry outputs."
       ],
@@ -150,7 +150,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Interpreting GAN Loss Curves",
       difficulty: "medium",
-      question: "During MNIST GAN training, `D_Loss` rises from `0.45` over the first 40 epochs and oscillates around `~1.35`, while `G_Loss` falls from `2.4` and oscillates around `~0.75`. What is the correct interpretation?",
+      question: "During vanilla MNIST GAN training (where `D_Loss = D_real_loss + D_fake_loss` sums two `BCELoss` terms and `G_Loss = BCELoss(D(G(z)), 1)`), `D_Loss` rises from `0.45` over the first 40 epochs and oscillates around `~1.35`, while `G_Loss` falls from `2.4` and oscillates around `~0.75`. What is the correct interpretation?",
       options: [
         "The Discriminator is diverging because its learning rate is too high; `D_Loss` rising indicates that `D`'s weights are exploding and training should be halted.",
         "Expected healthy adversarial progress: as $G$ improves, $D$'s task gets harder and both losses oscillate near equilibrium ($2\\ln 2 \\approx 1.39$, $\\ln 2 \\approx 0.69$).",
@@ -286,7 +286,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "cGAN D_train Tensor Shapes",
       difficulty: "medium",
-      question: "In `D_train(x, cond)`, the DataLoader yields `x` of shape `(64, 1, 28, 28)` and integer labels `cond` of shape `(64,)`. Trace the lines below:\n```python\nbs = x.shape[0]\nidx = cond.view(bs, 1)\nc = torch.zeros(bs, 10)\nc.scatter_(1, idx, 1)\nx_real, y_real = x.view(-1, 28*28), torch.ones(bs, 1)\nD_output = D(x_real, c)\n```\nWhat are the shapes of `idx`, `c`, `x_real`, and `D_output`?",
+      question: "In the cGAN discriminator training step below, the DataLoader yields `x` of shape `(64, 1, 28, 28)` and integer class labels `cond` of shape `(64,)` (`0..9`), and `D` is a binary Discriminator ending in `nn.Linear(256, 1)` followed by `torch.sigmoid`:\n```python\nbs = x.shape[0]\nidx = cond.view(bs, 1)\nc = torch.zeros(bs, 10)\nc.scatter_(1, idx, 1)\nx_real, y_real = x.view(-1, 28*28), torch.ones(bs, 1)\nD_output = D(x_real, c)\n```\nWhat are the shapes of `idx`, `c`, `x_real`, and `D_output`?",
       options: [
         "`idx`: `(64, 10)`, `c`: `(64, 10)`, `x_real`: `(64, 784)`, `D_output`: `(64, 1)`",
         "`idx`: `(64, 1)`, `c`: `(64, 10)`, `x_real`: `(64, 1, 784)`, `D_output`: `(64, 10)`",
@@ -303,7 +303,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "Concatenation Axis & One-Hot Mismatches",
       difficulty: "hard",
-      question: "In the cGAN `Generator` (`self.fc1 = nn.Linear(138, 256)`), `z` has shape `(64, 128)` and raw integer DataLoader labels `cond` have shape `(64,)`. What happens if you skip one-hot encoding and run `z_cat = torch.cat([z, cond.unsqueeze(1)], dim=1)` followed by `self.fc1(z_cat)`?",
+      question: "In a 10-class cGAN `Generator` (`self.fc1 = nn.Linear(138, 256)`), `z` has shape `(64, 128)` and raw integer DataLoader labels `cond` have shape `(64,)`. What happens if you skip one-hot encoding and run `z_cat = torch.cat([z, cond.unsqueeze(1)], dim=1)` followed by `self.fc1(z_cat)`?",
       options: [
         "`torch.cat` succeeds with shape `(64, 129)`, then `self.fc1(z_cat)` raises a `RuntimeError` (`129 != 138`)—and scalar `0..9` wrongly imposes ordinality.",
         "`torch.cat` immediately raises a `RuntimeError` because `cond.unsqueeze(1)` has `int64` dtype and cannot be concatenated with `float32` tensor `z`.",
@@ -354,7 +354,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "cGAN Conditioning Parameter Overhead",
       difficulty: "hard",
-      question: "Converting the vanilla MNIST GAN into a 10-class cGAN concatenates a 10-dim one-hot vector to the inputs of both networks (default `bias=True`):\n```python\n# Generator fc1: Linear(128, 256) -> Linear(138, 256)\n# Discriminator fc1: Linear(784, 1024) -> Linear(794, 1024)\n```\nHow many **additional** trainable parameters are added across `G` and `D` combined?",
+      question: "Converting an unconditional MLP GAN into a 10-class cGAN concatenates a 10-dim one-hot vector to the inputs of both networks (default `bias=True`):\n```python\n# Generator fc1: Linear(128, 256) -> Linear(138, 256)\n# Discriminator fc1: Linear(784, 1024) -> Linear(794, 1024)\n```\nHow many **additional** trainable parameters are added across `G` and `D` combined?",
       options: [
         "`14,080`",
         "`10,240`",
@@ -388,7 +388,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Missing .detach() in D_train",
       difficulty: "hard",
-      question: "In the `D_train` snippet below, `.detach()` was omitted on `x_fake`:\n```python\nz = torch.randn(bs, z_dim).to(device)\nx_fake = G(z, c)\nD_output = D(x_fake, c)  # <-- missing .detach()\nD_fake_loss = criterion(D_output, y_fake)\nD_loss = D_real_loss + D_fake_loss\nD_loss.backward()\nD_optimiser.step()\n```\nAssuming `D_optimiser` was initialised with `D.parameters()` only, what is the exact consequence?",
+      question: "In the cGAN discriminator training step below (`criterion = nn.BCELoss()`), `.detach()` was omitted on `x_fake`:\n```python\nz = torch.randn(bs, z_dim).to(device)\nx_fake = G(z, c)\nD_output = D(x_fake, c)  # <-- missing .detach()\nD_fake_loss = criterion(D_output, y_fake)\nD_loss = D_real_loss + D_fake_loss\nD_loss.backward()\nD_optimiser.step()\n```\nAssuming `D_optimiser` was initialised with `D.parameters()` only, what is the exact consequence?",
       options: [
         "`D_loss.backward()` backpropagates through `G`, wasting compute/memory and populating `G`'s `.grad` buffers with discriminator-objective gradients (risking corruption if `G`'s grads aren't zeroed).",
         "`D_optimiser.step()` updates both `D`'s weights and `G`'s weights simultaneously in the direction of minimising `D_loss`, immediately collapsing `G`.",
@@ -405,7 +405,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Accidental .detach() in G_train",
       difficulty: "medium",
-      question: "A developer copy-pastes `D_train` to implement `G_train` and leaves `.detach()` on `x_fake`:\n```python\ndef G_train(x):\n    G.train()\n    G_optimiser.zero_grad()\n    z = torch.randn(bs, z_dim).to(device)\n    x_fake = G(z, c)\n    y = torch.ones(bs, 1).to(device)\n    D_output = D(x_fake.detach(), c)  # <-- bug\n    G_loss = criterion(D_output, y)\n    G_loss.backward()\n    G_optimiser.step()\n```\nWhat happens during training?",
+      question: "A developer implements a cGAN generator step `G_train` (`criterion = nn.BCELoss()`, with `requires_grad=True` on `D`'s parameters) and accidentally leaves `.detach()` on `x_fake`:\n```python\ndef G_train(x):\n    G.train()\n    G_optimiser.zero_grad()\n    z = torch.randn(bs, z_dim).to(device)\n    x_fake = G(z, c)\n    y = torch.ones(bs, 1).to(device)\n    D_output = D(x_fake.detach(), c)  # <-- bug\n    G_loss = criterion(D_output, y)\n    G_loss.backward()\n    G_optimiser.step()\n```\nWhat happens during training?",
       options: [
         "`G_loss.backward()` raises a `RuntimeError` because `D_output` no longer requires gradients when `x_fake` is detached.",
         "`.detach()` cuts the autograd graph to `G`, so `G` receives no gradients and never updates while `D`'s `.grad` buffers still populate.",
@@ -422,7 +422,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Wrong Target Label in G_train",
       difficulty: "hard",
-      question: "Spot the bug in the `G_train` function below:\n```python\ndef G_train(x):\n    G.train()\n    G_optimiser.zero_grad()\n    bs = x.shape[0]\n    z = torch.randn(bs, z_dim).to(device)\n    x_fake = G(z)\n    y = torch.zeros(bs, 1).to(device)  # <-- bug\n    G_loss = criterion(D(x_fake), y)\n    G_loss.backward()\n    G_optimiser.step()\n```\nHow does setting `y = torch.zeros(bs, 1)` alter the optimisation dynamics?",
+      question: "Spot the bug in the GAN generator training step below (where `criterion = nn.BCELoss()` and `D` outputs $P(\\text{real} \\mid x) \\in (0, 1)$):\n```python\ndef G_train(x):\n    G.train()\n    G_optimiser.zero_grad()\n    bs = x.shape[0]\n    z = torch.randn(bs, z_dim).to(device)\n    x_fake = G(z)\n    y = torch.zeros(bs, 1).to(device)  # <-- bug\n    G_loss = criterion(D(x_fake), y)\n    G_loss.backward()\n    G_optimiser.step()\n```\nHow does setting `y = torch.zeros(bs, 1)` alter the optimisation dynamics?",
       options: [
         "It switches `G_train` to the original saturating objective $\\log(1 - D(G(z)))$, so `G` still learns to generate digits but converges more slowly early on.",
         "It forces `D`'s weights to classify real images as `0` because `G_loss.backward()` backpropagates the zero target through `D`'s parameters.",
@@ -439,7 +439,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Mismatched Conditioning Labels in cGAN",
       difficulty: "medium",
-      question: "Spot the bug in the fake-batch section of `cGAN` `D_train` below:\n```python\nc_gen = one_hot(torch.randint(0, 10, (bs, 1))).to(device)\nz = torch.randn(bs, z_dim).to(device)\nx_fake = G(z, c_gen)\n\nc_disc = one_hot(torch.randint(0, 10, (bs, 1))).to(device)\nD_output = D(x_fake.detach(), c_disc)\nD_fake_loss = criterion(D_output, y_fake)\n```\nHow does sampling a separate `c_disc` break conditional training, and what is the fix?",
+      question: "Spot the bug in the fake-batch section of a 10-class cGAN discriminator step below (`criterion = nn.BCELoss()`):\n```python\nc_gen = one_hot(torch.randint(0, 10, (bs, 1))).to(device)\nz = torch.randn(bs, z_dim).to(device)\nx_fake = G(z, c_gen)\n\nc_disc = one_hot(torch.randint(0, 10, (bs, 1))).to(device)\nD_output = D(x_fake.detach(), c_disc)\nD_fake_loss = criterion(D_output, y_fake)\n```\nHow does sampling a separate `c_disc` break conditional training, and what is the fix?",
       options: [
         "`c_disc` blocks `D_fake_loss.backward()` from updating `D`'s label weights because `c_disc` is disconnected from `G`'s graph; fix by removing `.detach()` on `x_fake`.",
         "`c_disc` doubles the effective batch size evaluated by `D`, making `D_fake_loss` outweigh `D_real_loss` by `2x`; fix by scaling `D_fake_loss` by `0.5`.",

@@ -150,7 +150,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Scratch Training vs Transfer Learning on Small Data",
       difficulty: "medium",
-      question: "On the **Bees & Ants** dataset (244 training images), training `ResNet-18` from scratch for 30 epochs yields **54.2%** test accuracy, whereas fine-tuning an ImageNet-pretrained `ResNet-18` reaches **94.8%**. What explains this gap?",
+      question: "On a binary natural-image classification dataset of bees vs. ants (244 training RGB images, 153 test images), training a `ResNet-18` (~11.7M parameters) from scratch for 30 epochs yields **54.2%** test accuracy, whereas fine-tuning an ImageNet-pretrained `ResNet-18` reaches **94.8%**. What explains this gap?",
       options: [
         "`ResNet-18`'s residual skip connections suffer from vanishing gradients whenever the classification head has fewer than 10 output classes, unless initialised from a 1,000-class checkpoint.",
         "Fitting 11.7M random weights on 244 images causes severe overfitting, whereas ImageNet pretraining provides reusable natural-image features that transfer directly.",
@@ -167,7 +167,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Domain Mismatch: MNIST vs ImageNet Pretraining",
       difficulty: "hard",
-      question: "In the Bees & Ants experiment, a `ResNet-18` pretrained on 60,000 **MNIST** images (adapted via `x.expand(3, 224, 224)`) achieved only **58.2%** test accuracy after transfer (zero-shot 2.6%), compared to **94.8%** for ImageNet pretraining. Why did MNIST pretraining fail?",
+      question: "For a binary RGB natural-image task classifying bees vs. ants (244 training images), a `ResNet-18` pretrained on 60,000 grayscale **MNIST** digit images (resized and channel-repeated via `x.expand(3, 224, 224)`) achieves only **58.2%** test accuracy after fine-tuning, compared to **94.8%** for an ImageNet-pretrained `ResNet-18` (and 54.2% from scratch). Why does MNIST pretraining fail to transfer effectively here?",
       options: [
         "Calling `x.expand(3, 224, 224)` returns a non-contiguous view with zero stride along the channel axis, which prevents backpropagation from updating any `conv1` RGB weights during fine-tuning.",
         "Transfer learning only succeeds when the source dataset has at least as many classes as ImageNet (1,000), because 10-class MNIST representations collapse the 512-dim bottleneck to rank 10.",
@@ -184,7 +184,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Input Normalisation Stats for Pretrained Backbones",
       difficulty: "medium",
-      question: "When fine-tuning an ImageNet-pretrained `ResNet-18` on Bees & Ants, normalising inputs with **ImageNet** statistics (`mean=[0.485, 0.456, 0.406]`, `std=[0.229, 0.224, 0.225]`) outperformed normalising with the Bees & Ants dataset's own mean and std (94.8% vs 93.5%). Why?",
+      question: "When fine-tuning an ImageNet-pretrained `ResNet-18` on a small RGB insect dataset (244 training images of bees and ants), normalising inputs with **ImageNet** channel statistics (`mean=[0.485, 0.456, 0.406]`, `std=[0.229, 0.224, 0.225]`) achieves **94.8%** test accuracy versus **93.5%** when normalising with the target dataset's own mean and standard deviation. Why?",
       options: [
         "Pretrained early convolutional filters and `BatchNorm2d` running statistics were calibrated on ImageNet-scaled inputs; matching that exact scaling keeps activations inside their expected operating range.",
         "Estimating per-channel mean and standard deviation on 244 images is numerically ill-conditioned in PyTorch and introduces `NaN` values into the blue channel during augmentation.",
@@ -201,7 +201,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "Feature Extraction vs Full Fine-Tuning",
       difficulty: "hard",
-      question: "On Bees & Ants (244 training images), frozen-backbone **feature extraction** matched **full fine-tuning** at **94.8%** test accuracy while training much faster. Under which scenario should you instead prefer **full fine-tuning** (with a small learning rate) over freezing the entire ImageNet backbone?",
+      question: "On a small natural-image dataset of bees and ants (244 training RGB images), frozen-backbone **feature extraction** (training only a new linear classification head on an ImageNet-pretrained `ResNet-18`) matches **full fine-tuning** at **94.8%** test accuracy while training much faster. Under which scenario should you instead prefer **full fine-tuning** (with a small learning rate) over freezing the entire ImageNet backbone?",
       options: [
         "When the target dataset has fewer than 100 images of everyday natural-scene animals, so unfreezing all 11.7M weights prevents the linear head from underfitting the small sample.",
         "When the target dataset has identical classes to ImageNet and strict GPU memory limits apply, because unfreezing all layers avoids storing intermediate activations for `model.fc`.",
@@ -269,7 +269,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "Numerical Transposed Convolution Trace",
       difficulty: "hard",
-      question: "Trace the exact output of `F.conv_transpose2d` from the morning exercise:\n```python\nx = torch.tensor([[[[1., 5.],\n                    [2., 3.]]]])      # shape (1, 1, 2, 2)\nkernel = torch.tensor([[[[0., 1.],\n                         [2., 3.]]]]) # shape (1, 1, 2, 2)\nout = F.conv_transpose2d(x, kernel, stride=1, padding=0)\n```\nWhat is the shape of `out` and the value of its central element `out[0, 0, 1, 1]`?",
+      question: "Trace the exact output of the following `F.conv_transpose2d` operation:\n```python\nx = torch.tensor([[[[1., 5.],\n                    [2., 3.]]]])      # shape (1, 1, 2, 2)\nkernel = torch.tensor([[[[0., 1.],\n                         [2., 3.]]]]) # shape (1, 1, 2, 2)\nout = F.conv_transpose2d(x, kernel, stride=1, padding=0)\n```\nWhat is the shape of `out` and the value of its central element `out[0, 0, 1, 1]`?",
       options: [
         "Shape `(1, 1, 3, 3)`, center value `13.0`",
         "Shape `(1, 1, 3, 3)`, center value `15.0`",
@@ -405,7 +405,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Loading Pretrained state_dict Head Mismatch",
       difficulty: "medium",
-      question: "You saved weights from a 10-class MNIST `ResNet-18` (`mnist_resnet18.pt`) and now want to transfer them to a 2-class Bees & Ants model:\n```python\nmodel = models.resnet18(num_classes=2)\nmodel.load_state_dict(torch.load(\"mnist_resnet18.pt\"))\n```\nWhat occurs on line 2?",
+      question: "You saved weights from a 10-class MNIST `ResNet-18` (`mnist_resnet18.pt`) and now want to transfer them to a 2-class image classification model:\n```python\nmodel = models.resnet18(num_classes=2)\nmodel.load_state_dict(torch.load(\"mnist_resnet18.pt\"))\n```\nWhat occurs on line 2?",
       options: [
         "PyTorch loads the matching convolutional backbone weights cleanly and randomly re-initialises only `fc.weight` and `fc.bias` while issuing a shape-mismatch warning.",
         "PyTorch raises a `RuntimeError` due to size mismatch on `fc.weight` (`(10, 512)` in checkpoint vs `(2, 512)` in model) and `fc.bias` (`(10,)` vs `(2,)`).",
@@ -422,7 +422,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "F.conv_transpose2d 2D vs 4D Tensor Bug",
       difficulty: "medium",
-      question: "While replicating the morning transposed convolution exercise, a student writes:\n```python\nx = torch.tensor([[1., 5.], [2., 3.]])\nkernel = torch.tensor([[0., 1.], [2., 3.]])\nout = F.conv_transpose2d(x, kernel, stride=1, padding=0)\n```\nWhat happens when line 3 executes?",
+      question: "A student attempts to run a 2D transposed convolution in PyTorch with the following code:\n```python\nx = torch.tensor([[1., 5.], [2., 3.]])\nkernel = torch.tensor([[0., 1.], [2., 3.]])\nout = F.conv_transpose2d(x, kernel, stride=1, padding=0)\n```\nWhat happens when line 3 executes?",
       options: [
         "It succeeds and returns a 2D tensor of shape `(3, 3)` because `F.conv_transpose2d` automatically unsqueezes 2D inputs to `(1, 1, H, W)`.",
         "It succeeds, treating the first dimension as `batch_size=2` and the second as `in_channels=2`, and returns a 1D tensor of shape `(3,)`.",

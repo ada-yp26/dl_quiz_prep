@@ -48,7 +48,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Noise Prediction & Time Conditioning",
       difficulty: "hard",
-      question: "During DDPM training, what target does the U-Net $\\epsilon_\\theta(x_t, t)$ minimise MSE against, and why must `t_embed` from `SinusoidalPositionEmbeddings` be injected into every `ConvBlock`?",
+      question: "During DDPM training, what target does the denoising U-Net $\\epsilon_\\theta(x_t, t)$ minimise MSE against, and why must a timestep embedding `t_embed` (computed via sinusoidal positional embeddings of $t$) be injected into every convolutional block?",
       options: [
         "It minimises MSE against the clean image $x_0$ directly, and `t_embed` rescales the U-Net's learning rate dynamically for each sample's noise level inside `Adam`.",
         "It minimises MSE against the forward variance $\\beta_t$, and `t_embed` encodes the spatial pixel coordinates $(h, w)$ needed for `ConvTranspose2d` upsampling.",
@@ -116,7 +116,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "GroupNorm vs BatchNorm2d in DDPM",
       difficulty: "hard",
-      question: "In the fine-tuned DDPM U-Net (following Appendix B of Ho et al.), `nn.BatchNorm2d(out_c)` inside `ConvBlock` is replaced with `nn.GroupNorm(8, out_c)`. Why is `GroupNorm` better suited to diffusion models?",
+      question: "In a DDPM denoising U-Net (following Ho et al.), `nn.GroupNorm(8, out_c)` is used inside each convolutional block instead of `nn.BatchNorm2d(out_c)`. Why is `GroupNorm` better suited to diffusion models?",
       options: [
         "Diffusion batches mix random timesteps $t$ (incompatible noise statistics) and use small inference batches; `GroupNorm` normalises per sample independently of batch size.",
         "`GroupNorm(8, out_c)` cuts the number of trainable normalisation parameters by a factor of `8` compared to `BatchNorm2d(out_c)`, reducing overfitting on small datasets like MNIST.",
@@ -133,7 +133,7 @@ window.QUIZ_BANK.push({
       archetype: "concept_mechanism",
       topic: "Residual Connections in DDPM U-Net",
       difficulty: "hard",
-      question: "In the fine-tuned DDPM U-Net, internal residual connections are added to both `EncBlock` (`h += self.res(x)`) and `DecBlock` (`return h + x`). Why does `EncBlock` require a `1 x 1` convolution (`self.res = nn.Conv2d(in_c, out_c, 1)`) whereas `DecBlock` needs **no** `1 x 1` convolution?",
+      question: "In the DDPM U-Net blocks below, internal residual connections are added to both `EncBlock` and `DecBlock`:\n```python\n# EncBlock.forward(x, t_embed):\nh = self.conv_block2(self.conv_block1(x, t_embed), t_embed)  # in_c -> out_c\nh = h + self.res(x)                                          # self.res = nn.Conv2d(in_c, out_c, 1)\nreturn h, self.pool(h)\n\n# DecBlock.forward(x, s, t_embed):\nx = self.up(x)                                               # ConvTranspose2d(in_c, out_c, 2, 2)\nh = torch.cat([x, s], dim=1)                                 # 2*out_c channels\nh = self.conv_block2(self.conv_block1(h, t_embed), t_embed)  # 2*out_c -> out_c\nreturn h + x\n```\nWhy does `EncBlock` require a `1 x 1` convolution (`self.res`) whereas `DecBlock` needs **no** `1 x 1` convolution?",
       options: [
         "In `EncBlock`, `x` has `in_c` channels while `h` has `out_c` (requiring `1x1` projection), whereas in `DecBlock`, `self.up(x)` already maps `in_c -> out_c` so `h + x` matches.",
         "In `EncBlock`, `MaxPool2d(2)` halves `h`'s spatial dimensions before the residual add, whereas in `DecBlock`, `ConvTranspose2d` keeps `in_c` channels unchanged across the skip.",
@@ -201,7 +201,7 @@ window.QUIZ_BANK.push({
       archetype: "diagnosis_theory",
       topic: "DDPM Preprocessing Choices",
       difficulty: "medium",
-      question: "Why does the DDPM notebook preprocess MNIST with `transforms.Resize((32, 32))` and `transforms.Lambda(lambda t: (t * 2) - 1)` before training?",
+      question: "A DDPM with a 4-stage U-Net (four `MaxPool2d(2)` downsampling blocks and four `2x` upsampling blocks) preprocesses `28 x 28` MNIST images (`[0, 1]` after `ToTensor()`) with `transforms.Resize((32, 32))` and `transforms.Lambda(lambda t: (t * 2) - 1)` before training. Why are both transforms applied?",
       options: [
         "`SinusoidalPositionEmbeddings(128)` requires spatial dimensions divisible by `32`, and `nn.SiLU()` only preserves zero-mean activations when input pixels lie in `[-1, 1]`.",
         "`32` is divisible by $2^4 = 16$ so 4 U-Net pooling/upsampling stages align exact skip shapes (`32->16->8->4->2`), and `[-1, 1]` centres data around `0` for $\\mathcal{N}(0, I)$.",
@@ -269,7 +269,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "DDPM U-Net Encoder & Bottleneck Shapes",
       difficulty: "medium",
-      question: "In the DDPM `Unet(n_channels=1, embed_dim=128)` below, each `EncBlock` runs two `3x3` `padding=1` convs (`s` = pre-pool skip) followed by `MaxPool2d((2, 2))` (`x` = pooled output), and the bottleneck runs `b1 = ConvBlock(512, 1024)` then `b2 = ConvBlock(1024, 1024)`:\n```python\ns1, x = self.e1(x, t_embed)  # 1 -> 64\ns2, x = self.e2(x, t_embed)  # 64 -> 128\ns3, x = self.e3(x, t_embed)  # 128 -> 256\ns4, x = self.e4(x, t_embed)  # 256 -> 512\nx = self.b2(self.b1(x, t_embed), t_embed)\n```\nFor input `x` of shape `(32, 1, 32, 32)`, what are the shapes of skip `s3` and bottleneck output `x`?",
+      question: "In the 4-stage DDPM `Unet(n_channels=1, embed_dim=128)` below, each `EncBlock` runs two `3x3` `padding=1` convs (`s` = pre-pool skip) followed by `MaxPool2d((2, 2))` (`x` = pooled output), and the bottleneck runs `b1 = ConvBlock(512, 1024)` then `b2 = ConvBlock(1024, 1024)`:\n```python\ns1, x = self.e1(x, t_embed)  # 1 -> 64\ns2, x = self.e2(x, t_embed)  # 64 -> 128\ns3, x = self.e3(x, t_embed)  # 128 -> 256\ns4, x = self.e4(x, t_embed)  # 256 -> 512\nx = self.b2(self.b1(x, t_embed), t_embed)\n```\nFor input `x` of shape `(32, 1, 32, 32)`, what are the shapes of skip `s3` and bottleneck output `x`?",
       options: [
         "`s3`: `(32, 256, 4, 4)`, bottleneck `x`: `(32, 1024, 2, 2)`",
         "`s3`: `(32, 256, 8, 8)`, bottleneck `x`: `(32, 1024, 2, 2)`",
@@ -303,7 +303,7 @@ window.QUIZ_BANK.push({
       archetype: "shape_trace",
       topic: "28x28 U-Net Skip Mismatch Trace",
       difficulty: "hard",
-      question: "Suppose `transforms.Resize((32, 32))` is omitted and raw `28 x 28` MNIST images of shape `(16, 1, 28, 28)` are passed into the 4-stage DDPM `Unet` (`e1..e4` each ending in `MaxPool2d(2, 2)`, bottleneck, then `d1..d4` each starting with `ConvTranspose2d(..., kernel_size=2, stride=2, padding=0)`). Where and why does the forward pass crash?",
+      question: "Suppose `transforms.Resize((32, 32))` is omitted and raw `28 x 28` MNIST images of shape `(16, 1, 28, 28)` are passed into a 4-stage DDPM `Unet` (`e1..e4` each applying `padding=1` `3x3` convs for skip `s1..s4` before `MaxPool2d(2, 2)`, a `padding=1` bottleneck, then `d1..d4` each starting with `ConvTranspose2d(..., kernel_size=2, stride=2, padding=0)` followed by `torch.cat([x, s], axis=1)`). Where and why does the forward pass crash?",
       options: [
         "In `e4`, where `MaxPool2d(2, 2)` receives a `1 x 1` feature map and raises a `RuntimeError` because the `2 x 2` kernel exceeds the input dimensions.",
         "In `d2`, where `d2.up` upsamples `3 x 3` to `6 x 6` and raises a `RuntimeError` in `torch.cat` against encoder skip `s3` of spatial size `7 x 7`.",
@@ -320,7 +320,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "Time Embedding MLP Parameters",
       difficulty: "medium",
-      question: "How many total trainable parameters are in the U-Net's time-embedding module below (PyTorch default `bias=True` for `nn.Linear`)?\n```python\nembed_dim = 128\nself.embed = nn.Sequential(\n    SinusoidalPositionEmbeddings(embed_dim),\n    nn.Linear(embed_dim, embed_dim),\n    nn.GELU(),\n    nn.Linear(embed_dim, embed_dim)\n)\n```",
+      question: "How many total trainable parameters are in the DDPM time-embedding module below (PyTorch default `bias=True` for `nn.Linear`)?\n```python\nembed_dim = 128\nself.embed = nn.Sequential(\n    SinusoidalPositionEmbeddings(embed_dim),\n    nn.Linear(embed_dim, embed_dim),\n    nn.GELU(),\n    nn.Linear(embed_dim, embed_dim)\n)\n```",
       options: [
         "`33,024`",
         "`32,768`",
@@ -354,7 +354,7 @@ window.QUIZ_BANK.push({
       archetype: "param_count",
       topic: "Residual, Upsample & Output Conv Parameters",
       difficulty: "hard",
-      question: "In the updated DDPM `Unet`, how many trainable parameters are in these three layers combined (PyTorch default `bias=True` for all three)?\n```python\nres_e2 = nn.Conv2d(64, 128, kernel_size=1)\nup_d4 = nn.ConvTranspose2d(128, 64, kernel_size=2, stride=2, padding=0)\noutput = nn.Conv2d(64, 1, kernel_size=1)\n```",
+      question: "In a DDPM U-Net, how many trainable parameters are in these three layers combined (PyTorch default `bias=True` for all three)?\n```python\nres_e2 = nn.Conv2d(64, 128, kernel_size=1)\nup_d4 = nn.ConvTranspose2d(128, 64, kernel_size=2, stride=2, padding=0)\noutput = nn.Conv2d(64, 1, kernel_size=1)\n```",
       options: [
         "`41,024`",
         "`41,281`",
@@ -422,7 +422,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "GroupNorm Channel Divisibility Bug",
       difficulty: "medium",
-      question: "To save GPU memory, a developer reduces the DDPM U-Net width by setting `e1 = EncBlock(1, 20, embed_dim=128)` while keeping `self.gn = nn.GroupNorm(8, out_c)` inside `ConvBlock`. What happens?",
+      question: "To save GPU memory, a developer reduces a DDPM U-Net's width by setting `e1 = EncBlock(in_c=1, out_c=20, embed_dim=128)` while its internal `ConvBlock` still constructs `self.gn = nn.GroupNorm(8, out_c)`. What happens?",
       options: [
         "`GroupNorm(8, 20)` silently creates `7` groups of `2` channels and `1` remainder group of `6` channels, allowing training to proceed with slightly unbalanced statistics.",
         "Model instantiation succeeds, and PyTorch only raises a `RuntimeError` inside `forward()` if the spatial area $H \\times W$ is not divisible by `8`.",
@@ -439,7 +439,7 @@ window.QUIZ_BANK.push({
       archetype: "debug_code",
       topic: "Fixing Reverse Sampling Loop Bugs",
       difficulty: "medium",
-      question: "Which option accurately identifies **both** bugs in the DDPM reverse sampling snippet below?\n```python\nx = torch.randn(16, 1, 32, 32, device=device)\nfor t in reversed(range(0, T)):\n    z = torch.randn_like(x)\n    t_batch = torch.tensor(t, device=device).expand(x.shape[0])\n    x = reverse_diffusion(x, t_batch, model(x, t_batch), z)\n    x = torch.clamp(x, -1, 1)\n```",
+      question: "Which option accurately identifies **both** bugs in the DDPM reverse sampling snippet below (`T = 1000`)?\n```python\nx = torch.randn(16, 1, 32, 32, device=device)\nfor t in reversed(range(0, T)):\n    z = torch.randn_like(x)\n    t_batch = torch.tensor(t, device=device).expand(x.shape[0])\n    x = reverse_diffusion(x, t_batch, model(x, t_batch), z)\n    x = torch.clamp(x, -1, 1)\n```",
       options: [
         "`reversed(range(0, T))` steps in the wrong direction (`T-1 -> 0`), and `t_batch.expand(...)` fails because `expand` cannot broadcast a 0D scalar tensor.",
         "Missing `model.eval()` / `with torch.no_grad():` (causing a 1,000-step autograd OOM), and `z` adds noise at `t == 0` instead of `z = torch.randn_like(x) if t > 0 else 0`.",
