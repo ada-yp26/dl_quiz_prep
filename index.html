@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deep Learning Exam Prep Quiz</title>
+
+  <!-- Atkinson Hyperlegible Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap" />
+
+  <!-- KaTeX CSS & JS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+
+  <!-- Highlight.js Light Theme & Core -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/styles/github.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/highlight.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/languages/python.min.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-2: #f1f3f8;
+      --surface-hover: #e6eaf2;
+      --border: #d5dce8;
+      --text: #161b26;
+      --text-muted: #525d73;
+      --accent: #2554e8;
+      --accent-soft: rgba(37, 84, 232, 0.1);
+      --green: #15803d;
+      --green-soft: rgba(21, 128, 61, 0.1);
+      --red: #c81e32;
+      --red-soft: rgba(200, 30, 50, 0.1);
+      --amber: #b45309;
+      --amber-soft: rgba(180, 83, 9, 0.1);
+      --purple: #6d28d9;
+      --purple-soft: rgba(109, 40, 217, 0.1);
+      --radius: 12px;
+      --font-sans: "Atkinson Hyperlegible", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "Atkinson Hyperlegible Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 840px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: #b8c2d6;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: #1d44c4;
+      border-color: #1d44c4;
+    }
+
+    button.danger {
+      color: var(--red);
+      border-color: rgba(200, 30, 50, 0.35);
+      background: transparent;
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: var(--red-soft);
+      border-color: var(--red);
+    }
+
+    /* Progress & Stats Bar */
+    .stats-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 16px;
+    }
+
+    .stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-size: 0.86rem;
+    }
+
+    .stats-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .stat-item {
+      color: var(--text-muted);
+    }
+
+    .stat-item strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .stat-item.correct strong {
+      color: var(--green);
+    }
+
+    .stat-item.missed strong {
+      color: var(--red);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .progress-fill-correct {
+      height: 100%;
+      background: var(--green);
+      transition: width 0.25s ease;
+    }
+
+    .progress-fill-missed {
+      height: 100%;
+      background: var(--red);
+      transition: width 0.25s ease;
+    }
+
+    /* Filter Bar */
+    .filters-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    .filter-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .filter-field label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    select {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .filter-toggles {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      grid-column: 1 / -1;
+      padding-top: 4px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .toggle-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .match-count {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Question Card */
+    .quiz-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 4px 20px rgba(22, 27, 38, 0.06);
+    }
+
+    .card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .badge.module {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: rgba(37, 84, 232, 0.28);
+    }
+
+    .badge.cat-conceptual {
+      color: var(--purple);
+      background: var(--purple-soft);
+      border-color: rgba(109, 40, 217, 0.25);
+    }
+
+    .badge.cat-code {
+      color: var(--amber);
+      background: var(--amber-soft);
+      border-color: rgba(180, 83, 9, 0.25);
+    }
+
+    .badge.diff-easy { color: var(--green); }
+    .badge.diff-medium { color: var(--amber); }
+    .badge.diff-hard { color: var(--red); }
+
+    .q-counter {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .q-topic {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .q-topic strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Rich Content Rendering */
+    .rich-text {
+      font-size: 1rem;
+      color: var(--text);
+    }
+
+    .rich-text p {
+      margin: 0 0 12px;
+    }
+
+    .rich-text p:last-child {
+      margin-bottom: 0;
+    }
+
+    .rich-text code:not(pre code) {
+      font-family: var(--font-mono);
+      font-size: 0.87em;
+      background: #edf1f8;
+      color: #1e2a45;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid #d5dce8;
+    }
+
+    .rich-text pre {
+      margin: 12px 0;
+      background: #f6f8fa;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 14px 16px;
+      overflow-x: auto;
+    }
+
+    .rich-text pre code {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      line-height: 1.5;
+      background: transparent;
+      padding: 0;
+      border: none;
+    }
+
+    /* Options */
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .option-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      width: 100%;
+      text-align: left;
+      padding: 14px 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.94rem;
+      line-height: 1.5;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+    }
+
+    .option-btn:disabled {
+      opacity: 1;
+      cursor: default;
+    }
+
+    .option-key {
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .option-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .option-btn.correct {
+      background: var(--green-soft);
+      border-color: var(--green);
+    }
+
+    .option-btn.correct .option-key {
+      background: var(--green);
+      border-color: var(--green);
+      color: #ffffff;
+    }
+
+    .option-btn.incorrect {
+      background: var(--red-soft);
+      border-color: var(--red);
+    }
+
+    .option-btn.incorrect .option-key {
+      background: var(--red);
+      border-color: var(--red);
+      color: #ffffff;
+    }
+
+    .option-btn.dimmed {
+      opacity: 0.55;
+    }
+
+    /* Self-check area */
+    .self-check-box {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .self-check-box textarea {
+      width: 100%;
+      min-height: 88px;
+      resize: vertical;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    .self-check-box textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .self-grade-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn-got-it {
+      background: var(--green-soft);
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .btn-got-it:hover:not(:disabled) {
+      background: rgba(21, 128, 61, 0.18);
+    }
+
+    .btn-missed-it {
+      background: var(--red-soft);
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    .btn-missed-it:hover:not(:disabled) {
+      background: rgba(200, 30, 50, 0.18);
+    }
+
+    /* Explanation Box */
+    .explanation-box {
+      margin-top: 20px;
+      padding: 16px 18px;
+      border-radius: 10px;
+      background: #f8f9fc;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+    }
+
+    .explanation-box.status-correct {
+      border-left-color: var(--green);
+    }
+
+    .explanation-box.status-incorrect {
+      border-left-color: var(--red);
+    }
+
+    .explanation-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .explanation-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .explanation-title.correct { color: var(--green); }
+    .explanation-title.incorrect { color: var(--red); }
+    .explanation-title.neutral { color: var(--accent); }
+
+    .source-pill {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      background: var(--surface-2);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    /* Navigation Footer */
+    .card-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      gap: 12px;
+    }
+
+    .shortcuts-hint {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .shortcuts-hint kbd {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--text);
+    }
+
+    /* Empty / Loading states */
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty-state h2 {
+      margin: 0 0 8px;
+      color: var(--text);
+      font-size: 1.15rem;
+    }
+
+    @media (max-width: 600px) {
+      .quiz-card {
+        padding: 18px 16px;
+      }
+      .shortcuts-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>Deep Learning Exam Prep</h1>
+        <p id="subtitle">Loading question modules...</p>
+      </div>
+      <div class="header-actions">
+        <button id="btn-shuffle" type="button" title="Toggle shuffled question order">Shuffle: Off</button>
+        <button id="btn-reset" type="button" class="danger" title="Clear saved progress">Reset Progress</button>
+      </div>
+    </header>
+
+    <section class="stats-card" aria-label="Progress summary">
+      <div class="stats-row">
+        <div class="stats-group">
+          <span class="stat-item">Answered: <strong id="stat-answered">0 / 0</strong></span>
+          <span class="stat-item correct">Correct: <strong id="stat-correct">0</strong></span>
+          <span class="stat-item missed">Missed: <strong id="stat-missed">0</strong></span>
+          <span class="stat-item">Accuracy: <strong id="stat-accuracy">—</strong></span>
+        </div>
+        <span class="stat-item">Loaded Modules: <strong id="stat-modules">0</strong></span>
+      </div>
+      <div class="progress-track">
+        <div id="bar-correct" class="progress-fill-correct" style="width: 0%"></div>
+        <div id="bar-missed" class="progress-fill-missed" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <section class="filters-card" aria-label="Question filters">
+      <div class="filter-field">
+        <label for="filter-module">Module</label>
+        <select id="filter-module">
+          <option value="all">All Modules</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filter-category">Category</label>
+        <select id="filter-category">
+          <option value="all">All Categories</option>
+          <option value="conceptual">Conceptual</option>
+          <option value="code">Code &amp; Shapes</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filter-archetype">Archetype</label>
+        <select id="filter-archetype">
+          <option value="all">All Archetypes</option>
+          <option value="concept_mechanism">Concept &amp; Mechanism</option>
+          <option value="diagnosis_theory">Diagnosis &amp; Theory</option>
+          <option value="shape_trace">Shape Trace</option>
+          <option value="param_count">Param Count</option>
+          <option value="debug_code">Debug Code</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filter-topic">Topic</label>
+        <select id="filter-topic">
+          <option value="all">All Topics</option>
+        </select>
+      </div>
+      <div class="filter-toggles">
+        <div class="toggle-group">
+          <button id="btn-missed-only" type="button">Missed Only: Off</button>
+          <button id="btn-clear-filters" type="button">Clear Filters</button>
+        </div>
+        <span id="match-count" class="match-count">0 matching questions</span>
+      </div>
+    </section>
+
+    <main id="quiz-root" class="quiz-card">
+      <div class="empty-state">
+        <h2>Loading question bank...</h2>
+        <p>Fetching module scripts listed in <code>questions/manifest.js</code>.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Load manifest first -->
+  <script src="questions/manifest.js"></script>
+  <script>
+    (function () {
+      const STORAGE_KEY = "dl_quiz_state_v1";
+
+      const ARCHETYPE_LABELS = {
+        concept_mechanism: "Concept & Mechanism",
+        diagnosis_theory: "Diagnosis & Theory",
+        shape_trace: "Shape Trace",
+        param_count: "Param Count",
+        debug_code: "Debug Code"
+      };
+
+      const CATEGORY_LABELS = {
+        conceptual: "Conceptual",
+        code: "Code & Shapes"
+      };
+
+      const state = {
+        modules: [],
+        allQuestions: [],
+        filteredQuestions: [],
+        currentIndex: 0,
+        shuffle: false,
+        missedOnly: false,
+        filters: {
+          module: "all",
+          category: "all",
+          archetype: "all",
+          topic: "all"
+        },
+        // Persisted progress: { answered: { [id]: { correct: bool, selectedIndex?: number } }, missed: [id, ...] }
+        progress: {
+          answered: {},
+          missed: []
+        },
+        // Ephemeral per-question UI state
+        revealedSelfCheck: {}
+      };
+
+      // DOM refs
+      const elSubtitle = document.getElementById("subtitle");
+      const elStatAnswered = document.getElementById("stat-answered");
+      const elStatCorrect = document.getElementById("stat-correct");
+      const elStatMissed = document.getElementById("stat-missed");
+      const elStatAccuracy = document.getElementById("stat-accuracy");
+      const elStatModules = document.getElementById("stat-modules");
+      const elBarCorrect = document.getElementById("bar-correct");
+      const elBarMissed = document.getElementById("bar-missed");
+      const elFilterModule = document.getElementById("filter-module");
+      const elFilterCategory = document.getElementById("filter-category");
+      const elFilterArchetype = document.getElementById("filter-archetype");
+      const elFilterTopic = document.getElementById("filter-topic");
+      const elBtnMissedOnly = document.getElementById("btn-missed-only");
+      const elBtnClearFilters = document.getElementById("btn-clear-filters");
+      const elBtnShuffle = document.getElementById("btn-shuffle");
+      const elBtnReset = document.getElementById("btn-reset");
+      const elMatchCount = document.getElementById("match-count");
+      const elQuizRoot = document.getElementById("quiz-root");
+
+      function loadProgress() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            state.progress.answered = parsed.answered && typeof parsed.answered === "object" ? parsed.answered : {};
+            state.progress.missed = Array.isArray(parsed.missed) ? parsed.missed : [];
+          }
+        } catch (e) {
+          // Ignore corrupted storage
+        }
+      }
+
+      function saveProgress() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.progress));
+        } catch (e) {
+          // Ignore storage quota errors
+        }
+      }
+
+      function recordAnswer(qId, isCorrect, selectedIndex) {
+        state.progress.answered[qId] = {
+          correct: Boolean(isCorrect),
+          selectedIndex: typeof selectedIndex === "number" ? selectedIndex : null
+        };
+        const missedSet = new Set(state.progress.missed);
+        if (isCorrect) {
+          missedSet.delete(qId);
+        } else {
+          missedSet.add(qId);
+        }
+        state.progress.missed = Array.from(missedSet);
+        saveProgress();
+        updateStats();
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      /**
+       * Renders markdown-like text with fenced code blocks, inline code,
+       * bold/italic, paragraphs, while preserving LaTeX ($...$ and $$...$$)
+       * for KaTeX auto-render.
+       */
+      function formatRichText(text) {
+        if (!text) return "";
+        const codeBlocks = [];
+        // 1. Extract fenced code blocks
+        let working = String(text).replace(/```(\w*)\n([\s\S]*?)```/g, function (_, lang, code) {
+          const idx = codeBlocks.length;
+          const languageClass = lang ? ` class="language-${escapeHtml(lang)}"` : "";
+          codeBlocks.push(`<pre><code${languageClass}>${escapeHtml(code.replace(/\n$/, ""))}</code></pre>`);
+          return `\u0000CODEBLOCK_${idx}\u0000`;
+        });
+
+        // 2. Extract inline code spans so KaTeX and markdown don't mangle them
+        const inlineCodes = [];
+        working = working.replace(/`([^`\n]+)`/g, function (_, code) {
+          const idx = inlineCodes.length;
+          inlineCodes.push(`<code>${escapeHtml(code)}</code>`);
+          return `\u0000INLINECODE_${idx}\u0000`;
+        });
+
+        // 3. Escape remaining HTML
+        working = escapeHtml(working);
+
+        // 4. Bold (**text**) outside math (safe simple replacement)
+        working = working.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+
+        // 5. Split into paragraphs by double newlines, preserving code blocks
+        const paragraphs = working.split(/\n{2,}/).map(function (para) {
+          const trimmed = para.trim();
+          if (!trimmed) return "";
+          if (/^\u0000CODEBLOCK_\d+\u0000$/.test(trimmed)) {
+            return trimmed;
+          }
+          return `<p>${trimmed.replace(/\n/g, "<br />")}</p>`;
+        }).filter(Boolean).join("");
+
+        // 6. Restore inline code and code blocks
+        let html = paragraphs.replace(/\u0000INLINECODE_(\d+)\u0000/g, function (_, idx) {
+          return inlineCodes[Number(idx)];
+        });
+        html = html.replace(/\u0000CODEBLOCK_(\d+)\u0000/g, function (_, idx) {
+          return codeBlocks[Number(idx)];
+        });
+        return html;
+      }
+
+      function enhanceRenderedMathAndCode(container) {
+        if (!container) return;
+        if (window.hljs) {
+          container.querySelectorAll("pre code").forEach(function (block) {
+            window.hljs.highlightElement(block);
+          });
+        }
+        if (typeof window.renderMathInElement === "function") {
+          try {
+            window.renderMathInElement(container, {
+              delimiters: [
+                { left: "$$", right: "$$", display: true },
+                { left: "$", right: "$", display: false }
+              ],
+              ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"],
+              throwOnError: false
+            });
+          } catch (e) {
+            // Do not crash UI if a math expression has a syntax issue
+          }
+        }
+      }
+
+      function populateModuleFilter() {
+        elFilterModule.innerHTML = '<option value="all">All Modules</option>';
+        state.modules.forEach(function (mod) {
+          const opt = document.createElement("option");
+          opt.value = mod.moduleId;
+          opt.textContent = `${mod.moduleTitle} (${mod.questions.length})`;
+          elFilterModule.appendChild(opt);
+        });
+      }
+
+      function populateTopicFilter() {
+        const currentTopic = state.filters.topic;
+        const pool = state.allQuestions.filter(function (q) {
+          if (state.filters.module !== "all" && q._moduleId !== state.filters.module) return false;
+          if (state.filters.category !== "all" && q.category !== state.filters.category) return false;
+          if (state.filters.archetype !== "all" && q.archetype !== state.filters.archetype) return false;
+          return true;
+        });
+
+        const topics = Array.from(new Set(pool.map(function (q) { return q.topic; }).filter(Boolean))).sort();
+        elFilterTopic.innerHTML = '<option value="all">All Topics</option>';
+        topics.forEach(function (t) {
+          const opt = document.createElement("option");
+          opt.value = t;
+          opt.textContent = t;
+          elFilterTopic.appendChild(opt);
+        });
+
+        if (currentTopic !== "all" && topics.includes(currentTopic)) {
+          elFilterTopic.value = currentTopic;
+        } else {
+          state.filters.topic = "all";
+          elFilterTopic.value = "all";
+        }
+      }
+
+      function shuffleArray(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      function applyFilters(resetIndex) {
+        const missedSet = new Set(state.progress.missed);
+        let list = state.allQuestions.filter(function (q) {
+          if (state.filters.module !== "all" && q._moduleId !== state.filters.module) return false;
+          if (state.filters.category !== "all" && q.category !== state.filters.category) return false;
+          if (state.filters.archetype !== "all" && q.archetype !== state.filters.archetype) return false;
+          if (state.filters.topic !== "all" && q.topic !== state.filters.topic) return false;
+          if (state.missedOnly && !missedSet.has(q.id)) return false;
+          return true;
+        });
+
+        if (state.shuffle) {
+          list = shuffleArray(list);
+        }
+
+        state.filteredQuestions = list;
+        if (resetIndex) {
+          state.currentIndex = 0;
+        } else if (state.currentIndex >= list.length) {
+          state.currentIndex = Math.max(0, list.length - 1);
+        }
+
+        elMatchCount.textContent = `${list.length} matching question${list.length === 1 ? "" : "s"}`;
+        renderQuestion();
+      }
+
+      function updateStats() {
+        const total = state.allQuestions.length;
+        const validIds = new Set(state.allQuestions.map(function (q) { return q.id; }));
+        let answeredCount = 0;
+        let correctCount = 0;
+        let missedCount = 0;
+
+        Object.keys(state.progress.answered).forEach(function (id) {
+          if (!validIds.has(id)) return;
+          answeredCount++;
+          if (state.progress.answered[id].correct) {
+            correctCount++;
+          } else {
+            missedCount++;
+          }
+        });
+
+        elStatAnswered.textContent = `${answeredCount} / ${total}`;
+        elStatCorrect.textContent = String(correctCount);
+        elStatMissed.textContent = String(missedCount);
+        elStatAccuracy.textContent = answeredCount > 0 ? `${Math.round((correctCount / answeredCount) * 100)}%` : "—";
+        elStatModules.textContent = String(state.modules.length);
+
+        const pctCorrect = total > 0 ? (correctCount / total) * 100 : 0;
+        const pctMissed = total > 0 ? (missedCount / total) * 100 : 0;
+        elBarCorrect.style.width = `${pctCorrect}%`;
+        elBarMissed.style.width = `${pctMissed}%`;
+      }
+
+      function renderQuestion() {
+        const list = state.filteredQuestions;
+        if (list.length === 0) {
+          elQuizRoot.innerHTML = `
+            <div class="empty-state">
+              <h2>No questions match your current filters</h2>
+              <p>${state.missedOnly ? "You have no missed questions in this filter view." : "Try clearing one or more filters to see available questions."}</p>
+            </div>
+          `;
+          return;
+        }
+
+        const q = list[state.currentIndex];
+        const saved = state.progress.answered[q.id] || null;
+        const isSelfCheck = q.type === "self_check";
+        const isRevealed = isSelfCheck ? Boolean(state.revealedSelfCheck[q.id] || saved) : Boolean(saved);
+
+        const catLabel = CATEGORY_LABELS[q.category] || q.category || "General";
+        const archLabel = ARCHETYPE_LABELS[q.archetype] || q.archetype || "";
+        const diffLabel = q.difficulty ? q.difficulty.charAt(0).toUpperCase() + q.difficulty.slice(1) : "";
+
+        let bodyHtml = `
+          <div class="card-meta">
+            <div class="badges">
+              <span class="badge module">${escapeHtml(q._moduleTitle)}</span>
+              <span class="badge cat-${escapeHtml(q.category)}">${escapeHtml(catLabel)}</span>
+              <span class="badge">${escapeHtml(archLabel)}</span>
+              ${diffLabel ? `<span class="badge diff-${escapeHtml(q.difficulty)}">${escapeHtml(diffLabel)}</span>` : ""}
+              ${isSelfCheck ? `<span class="badge">Self-Check</span>` : ""}
+            </div>
+            <span class="q-counter">Question ${state.currentIndex + 1} of ${list.length} &middot; ${escapeHtml(q.id)}</span>
+          </div>
+          <div class="q-topic">Topic: <strong>${escapeHtml(q.topic || "General")}</strong></div>
+          <div class="rich-text">${formatRichText(q.question)}</div>
+        `;
+
+        if (!isSelfCheck) {
+          const letters = ["A", "B", "C", "D"];
+          bodyHtml += `<div class="options-list">`;
+          (q.options || []).forEach(function (optText, idx) {
+            let cls = "option-btn";
+            if (saved) {
+              if (idx === q.answerIndex) {
+                cls += " correct";
+              } else if (idx === saved.selectedIndex && idx !== q.answerIndex) {
+                cls += " incorrect";
+              } else {
+                cls += " dimmed";
+              }
+            }
+            bodyHtml += `
+              <button type="button" class="${cls}" data-opt-index="${idx}" ${saved ? "disabled" : ""}>
+                <span class="option-key">${letters[idx] || idx + 1}</span>
+                <span class="option-content rich-text">${formatRichText(optText)}</span>
+              </button>
+            `;
+          });
+          bodyHtml += `</div>`;
+        } else {
+          bodyHtml += `
+            <div class="self-check-box">
+              <textarea id="self-check-notes" placeholder="Optional: draft your reasoning, tensor shapes, or bug fix before revealing the rubric..."></textarea>
+              ${!isRevealed ? `<div><button id="btn-reveal" type="button" class="primary">Reveal Rubric &amp; Explanation</button></div>` : ""}
+            </div>
+          `;
+        }
+
+        if (isRevealed) {
+          let boxStatus = "";
+          let titleCls = "neutral";
+          let titleText = "Grading Rubric & Explanation";
+          if (!isSelfCheck && saved) {
+            boxStatus = saved.correct ? "status-correct" : "status-incorrect";
+            titleCls = saved.correct ? "correct" : "incorrect";
+            titleText = saved.correct ? "Correct" : "Incorrect";
+          } else if (isSelfCheck && saved) {
+            boxStatus = saved.correct ? "status-correct" : "status-incorrect";
+            titleCls = saved.correct ? "correct" : "incorrect";
+            titleText = saved.correct ? "Self-Graded: Got It" : "Self-Graded: Missed It";
+          }
+
+          bodyHtml += `
+            <div class="explanation-box ${boxStatus}">
+              <div class="explanation-header">
+                <span class="explanation-title ${titleCls}">${titleText}</span>
+                ${q.sourceSection ? `<span class="source-pill">${escapeHtml(q.sourceSection)}</span>` : ""}
+              </div>
+              <div class="rich-text">${formatRichText(q.explanation)}</div>
+              ${isSelfCheck ? `
+                <div class="self-grade-row">
+                  <button id="btn-got-it" type="button" class="btn-got-it">${saved && saved.correct ? "✓ Marked: Got It" : "Got It"}</button>
+                  <button id="btn-missed-it" type="button" class="btn-missed-it">${saved && !saved.correct ? "✗ Marked: Missed It" : "Missed It"}</button>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }
+
+        bodyHtml += `
+          <div class="card-nav">
+            <button id="btn-prev" type="button" ${state.currentIndex === 0 ? "disabled" : ""}>← Previous</button>
+            <div class="shortcuts-hint">
+              <kbd>1</kbd>–<kbd>3</kbd> answer &middot; <kbd>Space</kbd>/<kbd>Enter</kbd> reveal &middot; <kbd>→</kbd> next
+            </div>
+            <button id="btn-next" type="button" class="primary" ${state.currentIndex >= list.length - 1 ? "disabled" : ""}>Next →</button>
+          </div>
+        `;
+
+        elQuizRoot.innerHTML = bodyHtml;
+
+        // Bind option clicks
+        if (!isSelfCheck && !saved) {
+          elQuizRoot.querySelectorAll(".option-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              const idx = Number(btn.getAttribute("data-opt-index"));
+              const isCorrect = idx === q.answerIndex;
+              recordAnswer(q.id, isCorrect, idx);
+              renderQuestion();
+            });
+          });
+        }
+
+        // Bind self-check buttons
+        const btnReveal = document.getElementById("btn-reveal");
+        if (btnReveal) {
+          btnReveal.addEventListener("click", function () {
+            state.revealedSelfCheck[q.id] = true;
+            renderQuestion();
+          });
+        }
+
+        const btnGotIt = document.getElementById("btn-got-it");
+        if (btnGotIt) {
+          btnGotIt.addEventListener("click", function () {
+            recordAnswer(q.id, true, null);
+            renderQuestion();
+          });
+        }
+
+        const btnMissedIt = document.getElementById("btn-missed-it");
+        if (btnMissedIt) {
+          btnMissedIt.addEventListener("click", function () {
+            recordAnswer(q.id, false, null);
+            renderQuestion();
+          });
+        }
+
+        // Bind nav
+        const btnPrev = document.getElementById("btn-prev");
+        const btnNext = document.getElementById("btn-next");
+        if (btnPrev) {
+          btnPrev.addEventListener("click", function () {
+            if (state.currentIndex > 0) {
+              state.currentIndex--;
+              renderQuestion();
+            }
+          });
+        }
+        if (btnNext) {
+          btnNext.addEventListener("click", function () {
+            if (state.currentIndex < state.filteredQuestions.length - 1) {
+              state.currentIndex++;
+              renderQuestion();
+            }
+          });
+        }
+
+        enhanceRenderedMathAndCode(elQuizRoot);
+      }
+
+      function bindGlobalEvents() {
+        elFilterModule.addEventListener("change", function () {
+          state.filters.module = elFilterModule.value;
+          populateTopicFilter();
+          applyFilters(true);
+        });
+
+        elFilterCategory.addEventListener("change", function () {
+          state.filters.category = elFilterCategory.value;
+          populateTopicFilter();
+          applyFilters(true);
+        });
+
+        elFilterArchetype.addEventListener("change", function () {
+          state.filters.archetype = elFilterArchetype.value;
+          populateTopicFilter();
+          applyFilters(true);
+        });
+
+        elFilterTopic.addEventListener("change", function () {
+          state.filters.topic = elFilterTopic.value;
+          applyFilters(true);
+        });
+
+        elBtnMissedOnly.addEventListener("click", function () {
+          state.missedOnly = !state.missedOnly;
+          elBtnMissedOnly.classList.toggle("active", state.missedOnly);
+          elBtnMissedOnly.textContent = `Missed Only: ${state.missedOnly ? "On" : "Off"}`;
+          applyFilters(true);
+        });
+
+        elBtnClearFilters.addEventListener("click", function () {
+          state.filters = { module: "all", category: "all", archetype: "all", topic: "all" };
+          state.missedOnly = false;
+          elFilterModule.value = "all";
+          elFilterCategory.value = "all";
+          elFilterArchetype.value = "all";
+          elBtnMissedOnly.classList.remove("active");
+          elBtnMissedOnly.textContent = "Missed Only: Off";
+          populateTopicFilter();
+          applyFilters(true);
+        });
+
+        elBtnShuffle.addEventListener("click", function () {
+          state.shuffle = !state.shuffle;
+          elBtnShuffle.classList.toggle("active", state.shuffle);
+          elBtnShuffle.textContent = `Shuffle: ${state.shuffle ? "On" : "Off"}`;
+          applyFilters(true);
+        });
+
+        elBtnReset.addEventListener("click", function () {
+          state.progress = { answered: {}, missed: [] };
+          state.revealedSelfCheck = {};
+          saveProgress();
+          updateStats();
+          applyFilters(false);
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener("keydown", function (e) {
+          const tag = (e.target && e.target.tagName || "").toLowerCase();
+          if (tag === "textarea" || tag === "input" || tag === "select") return;
+          if (state.filteredQuestions.length === 0) return;
+
+          const q = state.filteredQuestions[state.currentIndex];
+          const saved = state.progress.answered[q.id] || null;
+
+          if (["1", "2", "3"].includes(e.key) && q.type === "mcq" && !saved) {
+            const idx = Number(e.key) - 1;
+            if (q.options && idx < q.options.length) {
+              e.preventDefault();
+              recordAnswer(q.id, idx === q.answerIndex, idx);
+              renderQuestion();
+            }
+          } else if (e.key === " " || e.key === "Enter") {
+            if (q.type === "self_check" && !state.revealedSelfCheck[q.id] && !saved) {
+              e.preventDefault();
+              state.revealedSelfCheck[q.id] = true;
+              renderQuestion();
+            }
+          } else if (e.key === "ArrowRight") {
+            if (state.currentIndex < state.filteredQuestions.length - 1) {
+              e.preventDefault();
+              state.currentIndex++;
+              renderQuestion();
+            }
+          } else if (e.key === "ArrowLeft") {
+            if (state.currentIndex > 0) {
+              e.preventDefault();
+              state.currentIndex--;
+              renderQuestion();
+            }
+          }
+        });
+      }
+
+      function initApp() {
+        loadProgress();
+        const bank = Array.isArray(window.QUIZ_BANK) ? window.QUIZ_BANK : [];
+        // Sort modules by moduleId ascending
+        state.modules = bank.slice().sort(function (a, b) {
+          return String(a.moduleId).localeCompare(String(b.moduleId), undefined, { numeric: true });
+        });
+
+        const flat = [];
+        state.modules.forEach(function (mod) {
+          (mod.questions || []).forEach(function (q) {
+            flat.push(Object.assign({}, q, {
+              _moduleId: mod.moduleId,
+              _moduleTitle: mod.moduleTitle
+            }));
+          });
+        });
+        state.allQuestions = flat;
+
+        elSubtitle.textContent = `${state.modules.length} modules loaded · ${state.allQuestions.length} exam-aligned questions`;
+        populateModuleFilter();
+        populateTopicFilter();
+        updateStats();
+        bindGlobalEvents();
+        applyFilters(true);
+      }
+
+      function loadAllModules() {
+        const files = Array.isArray(window.QUIZ_FILES) ? window.QUIZ_FILES : [];
+        if (files.length === 0) {
+          initApp();
+          return;
+        }
+        let settled = 0;
+        function onDone() {
+          settled++;
+          if (settled === files.length) {
+            initApp();
+          }
+        }
+        files.forEach(function (filename) {
+          const script = document.createElement("script");
+          script.src = "questions/" + filename;
+          script.async = false;
+          script.onload = onDone;
+          script.onerror = onDone;
+          document.head.appendChild(script);
+        });
+      }
+
+      // Wait for deferred KaTeX / Highlight.js scripts before initial render
+      window.addEventListener("DOMContentLoaded", loadAllModules);
+    })();
+  </script>
+</body>
+</html>
