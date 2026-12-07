@@ -447,6 +447,227 @@ window.QUIZ_BANK.push({
       answerIndex: 1,
       explanation: "`model.eval()` only switches layer modes such as Dropout and BatchNorm—it does **not** disable PyTorch's autograd engine. Because `(h, c)` is fed back into `model` on every iteration, all `2000` steps of intermediate gate activations remain pinned in the autograd graph, causing GPU/RAM usage to grow linearly until OOM; wrapping the loop in `with torch.no_grad():` prevents graph construction. Option A is wrong because `model.eval()` never freezes hidden states to zero. Option C is wrong because `torch.multinomial` specifically requires non-negative probabilities (so `F.softmax` is necessary, not a bug).",
       sourceSection: "## Pre-packaged implementations"
+    },
+    {
+      id: "10-q27",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Bidirectional LSTMs & Autoregressive Causality",
+      difficulty: "medium",
+      question: "Why does setting `bidirectional=True` on an `nn.LSTM` typically improve sequence classification and named-entity tagging, yet makes the architecture invalid for causal autoregressive next-token generation?",
+      options: [
+        "Forward and backward hidden states depend on future tokens at every step, leaking targets during causal next-token prediction.",
+        "Running a backward pass doubles the sequence length inside BPTT, preventing `nn.CrossEntropyLoss` from aligning predicted logits with shifted targets.",
+        "A bidirectional LSTM removes the forget gate on the reverse pass so that earlier tokens overwrite later tokens before the linear output layer runs."
+      ],
+      answerIndex: 0,
+      explanation: "A bidirectional LSTM computes $\\overrightarrow{h}_t$ from $x_1 \\dots x_t$ and $\\overleftarrow{h}_t$ from $x_T \\dots x_t$ and concatenates them to `[h_fwd; h_bwd]`. This gives every token full left-and-right context for tagging or classification, but in causal language modelling $\\overleftarrow{h}_t$ directly depends on future tokens $x_{t+1} \\dots x_T$ that do not exist at generation time and leak the training target. Option B is false (`seq_len` stays unchanged; only channel size doubles to `2H`), and Option C is false (both directions use standard LSTM gates).",
+      sourceSection: "## 4. Long Short-Term Memory (LSTM) networks"
+    },
+    {
+      id: "10-q28",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "GRU vs LSTM State & Gate Architecture",
+      difficulty: "medium",
+      question: "How does a Gated Recurrent Unit (GRU) simplify the LSTM architecture while retaining gated long-range memory control?",
+      options: [
+        "It keeps both $h_t$ and $c_t$ separate but replaces all sigmoid gates with `ReLU` activations so that matrix multiplications become strictly sparse across time.",
+        "It merges $c_t$ and $h_t$ into one hidden state with update and reset gates, cutting recurrent params from $4\\times$ to $3\\times$ an RNN.",
+        "It eliminates all recurrent weight matrices $W_{hh}$ and instead applies a fixed causal 1D convolution over the previous three input embeddings at each step."
+      ],
+      answerIndex: 1,
+      explanation: "A GRU collapses the LSTM's separate cell state $c_t$ and hidden state $h_t$ into one state $h_t$ governed by an update gate $z_t$ (interpolating between $h_{t-1}$ and candidate $\\tilde{h}_t$) and a reset gate $r_t$ (gating prior state into $\\tilde{h}_t$). Because it uses 3 gate projections ($z_t, r_t, \\tilde{h}_t$) instead of 4 ($f_t, i_t, \\tilde{c}_t, o_t$), it has $3\\times$ the parameters of a vanilla RNN rather than $4\\times$. Option A is false (GRUs use sigmoid and `tanh` with one state), and Option C describes a 1D CNN rather than a GRU.",
+      sourceSection: "## 4. Long Short-Term Memory (LSTM) networks"
+    },
+    {
+      id: "10-q29",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Recurrent Sequence Topologies (Many-to-One vs Many-to-Many)",
+      difficulty: "hard",
+      question: "How do the input-output unrolling topologies of an RNN differ between (i) sentiment classification of a review, (ii) per-token part-of-speech tagging, and (iii) encoder-decoder machine translation?",
+      options: [
+        "All three compute a cross-entropy loss at every input time step $t=1 \\dots T$ and differ only in whether `nn.Embedding` is frozen during backpropagation.",
+        "Sentiment uses one-to-many unrolling from a single vector, tagging uses many-to-one pooling at step $T$, and translation uses synchronous one-to-one steps.",
+        "Sentiment is many-to-one (final/pooled loss), tagging is synchronous many-to-many (step loss), and translation is encoder-decoder."
+      ],
+      answerIndex: 2,
+      explanation: "RNN topologies match task cardinality: sentiment classification maps a variable-length sequence to one label (many-to-one); part-of-speech tagging predicts one label per input token (synchronous many-to-many); machine translation encodes the entire source sequence of length $T_s$ before decoding a target sequence of different length $T_t$ (asynchronous many-to-many). Option A ignores single-label and asynchronous losses, and Option B scrambles all three topologies.",
+      sourceSection: "## 3. Recurrent Neural Networks (RNNs)"
+    },
+    {
+      id: "10-q30",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Character-Level vs Word-Level Tokenisation Trade-offs",
+      difficulty: "medium",
+      question: "When building an RNN language model, what is the core architectural trade-off between character-level tokenisation and word-level tokenisation?",
+      options: [
+        "Character models use a tiny vocabulary $V$ with no out-of-vocabulary words, but produce much longer sequences $T$ that strain BPTT over long dependencies.",
+        "Word models eliminate the need for `nn.Embedding` by hashing strings directly into hidden states, whereas character models require two stacked embedding tables.",
+        "Character models always have larger output softmax layers `Linear(H, V)` than word models because every bigram combination must receive its own output logit."
+      ],
+      answerIndex: 0,
+      explanation: "Character-level tokenisation has a tiny vocabulary ($V \\approx 50\\text{--}100$), keeping the embedding and output softmax layers compact and handling rare or novel words without `<unk>` tokens, but stretches every sentence into $5\\times\\text{--}8\\times$ more time steps $T$, making long-range BPTT much harder. Word-level models keep sequences shorter at the cost of a large vocabulary $V$ and OOV issues. Options B and C misstate how embeddings and character vocabularies work.",
+      sourceSection: "## 2. Text representation"
+    },
+    {
+      id: "10-q31",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Truncated BPTT & Stateful Hidden Detachment",
+      difficulty: "hard",
+      question: "To train an LSTM on a 10,000-token document without exceeding GPU memory, engineers split the document into sequential chunks of length $K = 64$ and pass `(h.detach(), c.detach())` from chunk $m$ into chunk $m+1$. What does this Truncated BPTT strategy achieve?",
+      options: [
+        "It resets `(h, c)` to zero tensors between every 64-token chunk so the LSTM never propagates any forward context across chunk boundaries during training.",
+        "It backpropagates exact gradients all the way from token 10,000 back to token 1 while compressing intermediate activations to 1-bit integers in GPU memory.",
+        "It carries forward state across chunks while capping backpropagation to $K=64$ steps per update, bounding activation memory and limiting gradient horizon."
+      ],
+      answerIndex: 2,
+      explanation: "Passing `(h.detach(), c.detach())` keeps the numerical forward values of the hidden and cell states alive across chunk boundaries (preserving forward long-range context), while cutting the autograd graph so `.backward()` only unrolls $K = 64$ steps per chunk. This bounds memory to $O(K)$ at the cost of truncating backward credit assignment beyond $K$ steps. Option A confuses `.detach()` with zero-resetting, and Option B falsely claims exact 10,000-step gradients.",
+      sourceSection: "## 3. Recurrent Neural Networks (RNNs)"
+    },
+    {
+      id: "10-q32",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Temperature Scaling & Sampling Modes in Text Generation",
+      difficulty: "medium",
+      question: "During autoregressive generation from a trained LSTM language model, logits $z_t$ are converted to probabilities via $p_t = \\text{softmax}(z_t / \\tau)$ before sampling. What failure modes arise when setting temperature $\\tau \\to 0^+$ versus setting $\\tau = 5.0$?",
+      options: [
+        "Setting $\\tau \\to 0^+$ flattens $p_t$ into a uniform distribution over all $V$ words causing gibberish, whereas $\\tau = 5.0$ collapses sampling into deterministic greedy decoding.",
+        "Setting $\\tau \\to 0^+$ approaches greedy `argmax` (causing repetitive loops), whereas $\\tau = 5.0$ flattens $p_t$ toward uniform noise.",
+        "Setting $\\tau \\to 0^+$ reverses the rank order of logits so rare tokens become most likely, whereas $\\tau = 5.0$ leaves the categorical distribution completely unchanged."
+      ],
+      answerIndex: 1,
+      explanation: "Dividing logits by a tiny $\\tau \\to 0^+$ magnifies differences between logits, concentrating probability mass on the single highest logit (greedy decoding), which frequently gets stuck in high-probability repetitive phrases. Conversely, dividing by a large $\\tau = 5.0$ shrinks logit differences toward $0$, flattening $\\text{softmax}(z_t / \\tau)$ toward a uniform distribution and sampling incoherent low-probability tokens. Option A swaps the two limits, and Option C is false (positive scaling preserves logit ordering).",
+      sourceSection: "## 3. Recurrent Neural Networks (RNNs)"
+    },
+    {
+      id: "10-q33",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Vanilla RNN ReLU Activation Explosion Diagnosis",
+      difficulty: "hard",
+      question: "A student switches a vanilla RNN cell's activation from `nn.Tanh()` to `nn.ReLU()` while keeping random uniform weight initialisation (`U(-1/sqrt(H), 1/sqrt(H))`). On 40-step sequences, forward activations and loss blow up to `inf` within the first few iterations. Why is `ReLU` far more prone to forward divergence in a vanilla RNN than `tanh`?",
+      options: [
+        "Because `ReLU` outputs strictly negative values for half of its domain, causing `nn.CrossEntropyLoss` to take the logarithm of negative logits during the forward pass.",
+        "Because `ReLU` has a derivative of $0$ everywhere on positive inputs, so the hidden state cannot shrink during backpropagation once `W_hh` exceeds unit Frobenius norm.",
+        "Because `ReLU` is unbounded above on positive pre-activations; repeatedly applying $W_{hh}$ with spectral radius $> 1$ compounds magnitudes exponentially, whereas `tanh` clamps $h_t \\in (-1, 1)$."
+      ],
+      answerIndex: 2,
+      explanation: "Unlike `tanh`, which squashes every hidden state coordinate into $(-1, 1)$ at every time step, `ReLU(z) = max(0, z)` has no upper bound. In a recurrent loop $h_t = \\text{ReLU}(W_{ih} x_t + W_{hh} h_{t-1})$, any positive mode of $W_{hh}$ with eigenvalue $> 1$ grows exponentially across the 40 steps, driving forward activations to `inf` unless $W_{hh}$ is specially initialised (e.g., scaled identity/orthogonal). Option A is false (`ReLU` outputs $\\ge 0$ and `CrossEntropyLoss` accepts any real logits), and Option B is false (`ReLU'` is $1$ on positive inputs).",
+      sourceSection: "## 3. Recurrent Neural Networks (RNNs)"
+    },
+    {
+      id: "10-q34",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Embedding & Output Head Weight Tying Diagnosis",
+      difficulty: "medium",
+      question: "In a compact LSTM language model with vocabulary $V = 20{,}000$, `embedding_dim = 128`, and `hidden_size = 128`, over 95% of all trainable parameters reside in `nn.Embedding(20000, 128)` and the output head `nn.Linear(128, 20000)`. What happens if you tie their weights (`fc.weight = emb.weight`)?",
+      options: [
+        "It cuts vocabulary-matrix parameters nearly in half and shares semantic geometry between input and output spaces, provided `embedding_dim == hidden_size`.",
+        "It eliminates all parameters inside `nn.LSTM` by projecting token IDs directly into output logits without passing through any recurrent hidden state.",
+        "It forces `nn.Embedding` to become frozen (`requires_grad=False`) during training because PyTorch cannot accumulate gradients into a shared weight tensor."
+      ],
+      answerIndex: 0,
+      explanation: "Both `emb.weight` and `fc.weight` have shape `(V, D) = (20000, 128)` when `embedding_dim == hidden_size`. Sharing the single matrix (`fc.weight = emb.weight`) removes $20{,}000 \\times 128 = 2{,}560{,}000$ redundant parameters, regularises the model, and aligns input and output token representations (PyTorch cleanly sums gradients from both uses). Option B is false (the LSTM still runs normally), and Option C is false (shared parameters remain fully trainable).",
+      sourceSection: "## 2. Text representation"
+    },
+    {
+      id: "10-q35",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Bidirectional Multi-Layer nn.LSTM Shape Trace",
+      difficulty: "medium",
+      question: "Trace the exact shapes of `out`, `h_n`, and `c_n` produced by this bidirectional 2-layer `nn.LSTM`:\n```python\nlstm = nn.LSTM(\n    input_size=64, hidden_size=128,\n    num_layers=2, bidirectional=True, batch_first=True\n)\nx = torch.randn(16, 25, 64)  # (B=16, seq_len=25, I=64)\nout, (h_n, c_n) = lstm(x)\n```",
+      options: [
+        "`out`: `(16, 25, 128)`, `h_n`: `(2, 16, 256)`, `c_n`: `(2, 16, 256)`",
+        "`out`: `(16, 25, 256)`, `h_n`: `(4, 16, 128)`, `c_n`: `(4, 16, 128)`",
+        "`out`: `(25, 16, 256)`, `h_n`: `(16, 4, 128)`, `c_n`: `(16, 4, 128)`"
+      ],
+      answerIndex: 1,
+      explanation: "With `bidirectional=True` ($D = 2$) and `batch_first=True`: `out` concatenates the forward and backward top-layer hidden states along the last dimension, giving `(B, seq_len, D * H) = (16, 25, 256)`. Meanwhile `h_n` and `c_n` always have shape `(D * num_layers, B, H) = (2 * 2, 16, 128) = (4, 16, 128)`. Option A puts the `2x` factor on `h_n`'s feature dim instead of `num_layers` and omits it from `out`; Option C ignores `batch_first=True` on `out` and wrongly applies it to `h_n`.",
+      sourceSection: "## Pre-packaged implementations"
+    },
+    {
+      id: "10-q36",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Sliding-Window Sequence Dataset & Final Batch Shape Trace",
+      difficulty: "hard",
+      question: "A tokenised corpus contains `N = 500` integer word IDs. A sliding-window `Dataset` uses `seq_len = 6`:\n```python\nclass WindowDataset(torch.utils.data.Dataset):\n    def __init__(self, ids, seq_len=6):\n        self.ids, self.seq_len = ids, seq_len\n    def __len__(self):\n        return len(self.ids) - self.seq_len\n    def __getitem__(self, idx):\n        x = torch.tensor(self.ids[idx : idx + self.seq_len])\n        y = torch.tensor(self.ids[idx + 1 : idx + self.seq_len + 1])\n        return x, y\n\nloader = DataLoader(WindowDataset(ids, seq_len=6), batch_size=32, drop_last=False)\n```\nWhat are `len(dataset)`, the shape of `(x, y)` from the first batch, and the shape of `(x, y)` from the final batch?",
+      options: [
+        "`len`: `495`, first batch: `(32, 6)` each, final batch: `(15, 6)` each",
+        "`len`: `500`, first batch: `(32, 6)` each, final batch: `(20, 6)` each",
+        "`len`: `494`, first batch: `(32, 6)` each, final batch: `(14, 6)` each"
+      ],
+      answerIndex: 2,
+      explanation: "Because `y` indexes up to `idx + seq_len + 1`, valid indices run from `0` to `N - seq_len - 1`, giving `len(dataset) = 500 - 6 = 494` pairs. Each sample `(x, y)` has shape `(6,)`, so full batches have shape `(32, 6)` for both `x` and `y`. Since $494 = 15 \\times 32 + 14$, the 16th (final) batch with `drop_last=False` has shape `(14, 6)` each. Option A computes `500 - 6 + 1 = 495` (which would leave `y` short of 6 tokens at the last index); Option B forgets to subtract `seq_len`.",
+      sourceSection: "## 3. Recurrent Neural Networks (RNNs)"
+    },
+    {
+      id: "10-q37",
+      type: "mcq",
+      category: "code",
+      archetype: "param_count",
+      topic: "Bidirectional nn.GRU + Linear Classifier Parameter Count",
+      difficulty: "hard",
+      question: "How many total trainable parameters are in the bidirectional GRU sequence classifier below? (Recall PyTorch's `nn.GRU` has `3` gates per direction, each with both `b_ih` and `b_hh` bias vectors when `bias=True`.)\n```python\ngru  = nn.GRU(input_size=32, hidden_size=64, num_layers=1, bidirectional=True, bias=True)\nhead = nn.Linear(128, 5, bias=True)\n```",
+      options: [
+        "`38,277`",
+        "`19,461`",
+        "`37,509`"
+      ],
+      answerIndex: 0,
+      explanation: "Per-direction `GRU` parameters with $I=32, H=64$ and `bias=True`: $3 \\times H \\times (I + H + 2) = 3 \\times 64 \\times (32 + 64 + 2) = 192 \\times 98 = 18{,}816$. With `bidirectional=True`, two independent directions give $2 \\times 18{,}816 = 37{,}632$. The linear head `Linear(128, 5, bias=True)` adds $128 \\times 5 + 5 = 645$. Total $= 37{,}632 + 645 = 38{,}277$. Option B counts only a single unidirectional GRU (`18,816 + 645 = 19,461`); Option C omits all GRU bias vectors (`2 * 192 * 96 + 645 = 37,509`).",
+      sourceSection: "## Pre-packaged implementations"
+    },
+    {
+      id: "10-q38",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Missing .detach() on Carried Hidden State in Stateful TBPTT",
+      difficulty: "medium",
+      question: "In a stateful Truncated BPTT training loop over consecutive chunks of a long text stream, a student carries `(h, c)` across batches:\n```python\nh, c = model.init_hidden(batch_size)\nfor x, y in sequential_loader:\n    optimizer.zero_grad()\n    logits, (h, c) = model(x, (h, c))\n    loss = criterion(logits.permute(0, 2, 1), y)\n    loss.backward()\n    optimizer.step()\n```\nWhat happens on the **second** iteration of the loop, and what is the minimal fix?",
+      options: [
+        "Training runs silently with zero gradients because `h` and `c` are overwritten before `optimizer.step()`; fix by moving `optimizer.step()` before `loss.backward()`.",
+        "PyTorch raises `RuntimeError: Trying to backward through the graph a second time` because `(h, c)` still links to batch 1's freed graph; fix with `h, c = h.detach(), c.detach()`.",
+        "PyTorch raises a `ValueError` because `nn.LSTM` forbids reusing the same `(h, c)` tensor shapes across consecutive mini-batches; fix by re-zeroing `(h, c)` inside the loop."
+      ],
+      answerIndex: 1,
+      explanation: "After batch 1's `loss.backward()`, PyTorch frees batch 1's intermediate activations. Because `(h, c)` returned by `model` is still attached to batch 1's autograd graph, passing it into batch 2 and calling `loss.backward()` attempts to traverse batch 1's freed graph again, crashing with `RuntimeError`. Calling `h, c = h.detach(), c.detach()` before each batch preserves forward values while severing the old graph. Option A and Option C misdiagnose the error (and zeroing `(h, c)` destroys stateful carry-over).",
+      sourceSection: "## 3. Recurrent Neural Networks (RNNs)"
+    },
+    {
+      id: "10-q39",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Memory Leak from Accumulating Loss Tensor Without .item()",
+      difficulty: "hard",
+      question: "Consider this RNN language-model epoch loop that runs over 5,000 mini-batches:\n```python\ntrain_loss = 0\nfor x, y in dataloader:\n    x, y = x.to(device), y.to(device)\n    optimizer.zero_grad()\n    y_pred = model(x)\n    loss = criterion(y_pred.permute(0, 2, 1), y)\n    train_loss += loss\n    loss.backward()\n    optimizer.step()\n```\nWhat subtle bug occurs during the epoch even though `optimizer.zero_grad()` is called every step?",
+      options: [
+        "`train_loss += loss` overwrites `loss.grad` before `loss.backward()`, causing all model weights to stay frozen at their initial values throughout the epoch.",
+        "`train_loss += loss` raises a `TypeError` on batch 1 because a Python integer `0` cannot be added to a 0-dimensional CUDA `torch.Tensor`.",
+        "`train_loss += loss` keeps a reference to every batch's autograd graph via `train_loss`, leaking GPU memory across all 5,000 steps; fix with `train_loss += loss.item()`."
+      ],
+      answerIndex: 2,
+      explanation: "Because `loss` is a PyTorch tensor with `requires_grad=True`, `train_loss += loss` creates a growing chain of tensor additions that holds references to every batch's computation graph until `train_loss` goes out of scope, causing GPU memory to climb linearly toward OOM. Extracting a plain Python float via `train_loss += loss.item()` (or `loss.detach()`) frees each graph immediately after `loss.backward()`. Option A is false (`loss.backward()` still updates weights), and Option B is false (Python `0 + tensor` works seamlessly).",
+      sourceSection: "## 3. Recurrent Neural Networks (RNNs)"
     }
   ]
 });

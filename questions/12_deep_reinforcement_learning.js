@@ -447,6 +447,244 @@ window.QUIZ_BANK.push({
       answerIndex: 1,
       explanation: "In Snippet 1, `random.sample(self.memory, 32)` samples *without* replacement, so calling it on step `0` when `len(self.memory) == 1 < 32` immediately raises `ValueError: Sample larger than population or is negative`; `learn()` must guard with `if self.curr_step < self.burnin: return None, None` (with `burnin >= batch_size`). In Snippet 2, leaving `exploration_rate = 0.1` causes the evaluated agent to act randomly 10% of the time instead of executing its greedy policy (`exploration_rate = 0`). Option A is wrong because `random.sample` never samples with replacement and `act()` reads `exploration_rate` normally. Option C is wrong because `random.sample` raises immediately rather than looping, and `0.1` still selects greedy actions 90% of the time.",
       sourceSection: "## Implementing a Deep RL algorithm"
+    },
+    {
+      id: "12-q27",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Off-Policy Learning & Experience Replay Compatibility",
+      difficulty: "medium",
+      question: "Why can Q-learning and Double DQN legally train on old transitions stored in an Experience Replay buffer from earlier $\\epsilon$-greedy policies, whereas strictly on-policy algorithms cannot naively do so?",
+      options: [
+        "Q-learning is off-policy: its Bellman target evaluates $\\max_{a'}$ independently of whichever exploratory policy collected the transition.",
+        "Q-learning is strictly on-policy: the replay buffer automatically re-runs the simulator on every sampled transition to match the current neural network weights.",
+        "On-policy algorithms cannot store tuples in a Python `deque` because their reward signals are non-scalar tensors that exceed standard replay memory limits."
+      ],
+      answerIndex: 0,
+      explanation: "An off-policy algorithm separates the *behaviour policy* (e.g., older $\\epsilon$-greedy policies that collected transitions in the replay buffer) from the *target policy* being learned (the greedy policy via $\\max_{a'}$). Because the Bellman optimality backup only needs valid environment transitions $(s, a, r, s')$, stale replay data remains unbiased for $Q^*$. Strictly on-policy methods estimate returns under the *current* policy $\\pi$, so reusing stale trajectories biases updates unless corrected. Options B and C are false.",
+      sourceSection: "## Types of (Deep) RL algorithms"
+    },
+    {
+      id: "12-q28",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Value-Based vs Policy-Based vs Model-Based RL Families",
+      difficulty: "medium",
+      question: "How do Value-Based (e.g., DQN), Policy-Based (e.g., Policy Gradients), and Model-Based Deep RL algorithms differ in what they explicitly learn?",
+      options: [
+        "Value-Based methods learn transition dynamics $p(s' \\mid s, a)$, Policy-Based methods learn Q-tables via Bellman backups, and Model-Based methods learn only scalar rewards.",
+        "Value-Based methods learn $Q(s, a)$ and act greedily, Policy-Based methods directly parameterise $\\pi_\\theta(a \\mid s)$, and Model-Based methods learn environment dynamics.",
+        "All three families train an identical Q-network with `SmoothL1Loss`, differing only in whether `FrameStack(4)` or `SkipFrame(4)` is placed first in the wrapper pipeline."
+      ],
+      answerIndex: 1,
+      explanation: "Value-Based methods (like DQN) approximate the action-value function $Q_\\theta(s, a)$ and derive an implicit policy via $\\arg\\max_a Q_\\theta(s, a)$. Policy-Based methods directly parameterise and optimise a policy $\\pi_\\theta(a \\mid s)$ (naturally supporting stochastic and continuous actions). Model-Based methods learn a predictive model of environment transitions and rewards $p(s', r \\mid s, a)$ for planning or simulated rollouts. Options A and C misstate the three RL families.",
+      sourceSection: "## Types of (Deep) RL algorithms"
+    },
+    {
+      id: "12-q29",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "State-Value V(s) vs Action-Value Q(s, a) in Model-Free Control",
+      difficulty: "hard",
+      question: "Why does model-free Deep Q-Learning approximate the action-value function $Q(s, a)$ rather than only the state-value function $V(s)$ when selecting optimal actions?",
+      options: [
+        "Because $V(s)$ is only defined for terminal states where `done == True`, whereas $Q(s, a)$ is defined for non-terminal states throughout an episode.",
+        "Because neural networks cannot output a single scalar per state for $V(s)$, whereas outputting a vector of $Q(s, a)$ values is required by `nn.Linear`.",
+        "Picking actions from $V^*(s')$ requires knowing transition dynamics $p(s', r \\mid s, a)$, while $Q^*(s, a)$ gives $a^* = \\arg\\max_a Q^*(s, a)$."
+      ],
+      answerIndex: 2,
+      explanation: "To pick the best action using only $V^*$, an agent must perform a 1-step lookahead $\\arg\\max_a \\mathbb{E}[R_{t+1} + \\gamma V^*(S_{t+1}) \\mid S_t=s, A_t=a]$, which requires knowing the environment's transition and reward dynamics $p(s', r \\mid s, a)$. By caching the expected return of every state-action pair in $Q^*(s, a)$, a model-free agent can select the greedy action directly via $\\arg\\max_a Q^*(s, a)$ without a world model. Options A and B are false.",
+      sourceSection: "## What is Reinforcement Leaning?"
+    },
+    {
+      id: "12-q30",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Deterministic vs Stochastic Policies in MDPs & Games",
+      difficulty: "medium",
+      question: "Although every finite, fully observable MDP admits an optimal deterministic policy $a = \\mu^*(s)$, why are stochastic policies $a \\sim \\pi(\\cdot \\mid s)$ still essential in Reinforcement Learning?",
+      options: [
+        "Stochastic policies enable exploration during learning and can be strictly optimal in partially observable environments (POMDPs) or adversarial games like Poker.",
+        "Stochastic policies guarantee zero variance in Monte Carlo return estimates because randomising actions cancels out stochastic environment transition noise.",
+        "Deterministic policies cannot be evaluated by the Bellman Expectation equation because $V_\\pi(s)$ requires every action to have non-zero probability $\\pi(a \\mid s) > 0$."
+      ],
+      answerIndex: 0,
+      explanation: "In a fully observable MDP, an optimal deterministic policy always exists, yet stochastic policies remain critical both for exploring uncertain environments (e.g., $\\epsilon$-greedy) and because in POMDPs or competitive imperfect-information games (e.g., Poker or Rock-Paper-Scissors), any predictable deterministic policy can be exploited, making a stochastic policy strictly superior. Option B is false (action stochasticity adds variance rather than cancelling it), and Option C is false (deterministic policies are valid special cases of $\\pi$).",
+      sourceSection: "## What is Reinforcement Leaning?"
+    },
+    {
+      id: "12-q31",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Temporal-Difference (TD) Bootstrapping vs Monte Carlo Returns",
+      difficulty: "hard",
+      question: "How does 1-step Temporal-Difference (TD) learning (as used in DQN) trade off bias, variance, and online applicability compared to Monte Carlo (MC) return estimation?",
+      options: [
+        "TD updates have zero bias and higher variance than MC because they wait until episode termination before summing all discounted future rewards $G_t$.",
+        "MC updates bootstrap from a neural network estimate at every step without needing episodes to end, whereas TD updates require finite-horizon episodic tasks.",
+        "TD learns online with lower variance by bootstrapping $R_{t+1} + \\gamma Q(S_{t+1}, a')$, trading bias against unbiased, high-variance MC."
+      ],
+      answerIndex: 2,
+      explanation: "Monte Carlo waits until an episode finishes to observe the full sampled return $G_t$, which is an unbiased estimate of $Q_\\pi(s, a)$ but suffers from high variance (accumulating randomness across the entire trajectory) and cannot learn in continuing non-episodic tasks. 1-step TD bootstraps from the current value estimate $R_{t+1} + \\gamma Q(S_{t+1}, a')$, allowing step-by-step online learning with much lower variance at the cost of initial estimation bias. Options A and B reverse TD and MC.",
+      sourceSection: "## What is Reinforcement Leaning?"
+    },
+    {
+      id: "12-q32",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Reward Hypothesis & Reward Hacking Diagnosis",
+      difficulty: "medium",
+      question: "To speed up training in a platformer game where the true goal is reaching the flag at the end of the level, an engineer adds a large `+10` shaping reward every time the agent collects a respawning coin near the start, with no time penalty. After training, the agent achieves high cumulative reward yet never finishes the level. Why?",
+      options: [
+        "Because `SmoothL1Loss` clips all rewards above `+1` to zero, making the end-of-level flag reward invisible to the Q-network during backpropagation.",
+        "RL strictly maximises discounted return: looping on the respawning coin yields higher return than risking death to reach the flag.",
+        "Because adding a shaping reward violates the Markov property of the state tensor `(4, 84, 84)`, preventing `FrameStack(4)` from encoding agent velocity."
+      ],
+      answerIndex: 1,
+      explanation: "Under the Reward Hypothesis, an RL agent has no intrinsic understanding of the designer's intent—it solely maximises expected discounted cumulative reward $G_t$. If a proxy shaping reward allows safe, repeatable high return (reward hacking), the optimal policy for that reward function will exploit the loop rather than complete the intended goal. Option A is false (`SmoothL1Loss` bounds gradient magnitude, not reward values), and Option C is false.",
+      sourceSection: "## What is Reinforcement Leaning?"
+    },
+    {
+      id: "12-q33",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Replay Buffer Capacity (maxlen) Trade-off Diagnosis",
+      difficulty: "hard",
+      question: "In a pixel-based Double DQN trained for 2 million steps, what distinct training pathology arises if the Experience Replay `deque` capacity `maxlen` is set far too small (e.g., `maxlen = 500`) versus far too large (e.g., `maxlen = 5,000,000`)?",
+      options: [
+        "`maxlen = 500` prevents `Adam` from computing momentum terms across mini-batches, whereas `maxlen = 5,000,000` causes `FrameStack(4)` to overflow GPU VRAM on step 1.",
+        "`maxlen = 500` traps the buffer with stale random initial transitions forever, whereas `maxlen = 5,000,000` discards every transition after one gradient step.",
+        "`maxlen = 500` only holds recent correlated frames causing catastrophic forgetting of earlier areas, whereas `maxlen = 5,000,000` dilutes new skills with stale early random data."
+      ],
+      answerIndex: 2,
+      explanation: "A tiny replay buffer (`500` transitions) barely spans a few seconds of gameplay, so sampled mini-batches remain strongly correlated and the agent quickly overwrites Q-values for earlier level regions (catastrophic forgetting). Conversely, an excessively huge buffer (`5,000,000`) retains millions of early random-exploration transitions long after the policy improves, diluting fresh late-game experiences and slowing adaptation (besides massive RAM usage). Option B reverses the two regimes, and Option A is false.",
+      sourceSection: "## Implementing a Deep RL algorithm"
+    },
+    {
+      id: "12-q34",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "SkipFrame Action-Repeat Horizon & Reaction Trade-off",
+      difficulty: "medium",
+      question: "A pixel-based DQN wraps the game environment with `SkipFrame(k)` (repeating each chosen action for `k` consecutive frames and summing their rewards). Why does `k = 4` speed up learning effectively, whereas setting `k = 30` causes the agent to repeatedly miss jumps and die?",
+      options: [
+        "`k = 4` cuts redundant frames and speeds credit propagation with agile control, while `k = 30` locks actions too long for precise timing.",
+        "`k = 4` keeps the channel count equal to `FrameStack(4)`, whereas `k = 30` changes the input tensor to `(30, 84, 84)` and crashes `Conv2d(4, 32)` on step 1.",
+        "`k = 4` multiplies the discount factor $\\gamma$ by `4` to eliminate bootstrap bias, whereas `k = 30` forces $\\gamma > 1$ so the Bellman equation diverges immediately."
+      ],
+      answerIndex: 0,
+      explanation: "Consecutive raw 60 fps frames change very little, so repeating an action for `k = 4` frames cuts redundant decision steps by $4\\times$ and lets Bellman backups propagate rewards faster across the level without sacrificing timing precision. Setting `k = 30` (~0.5 seconds per decision) commits the agent blindly to one action for half a second, destroying the fine temporal control required to jump over gaps or enemies. Option B confuses `SkipFrame(k)` with `FrameStack(4)`, and Option C is false.",
+      sourceSection: "## Implementing a Deep RL algorithm"
+    },
+    {
+      id: "12-q35",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Experience Replay zip(*batch), torch.stack & .squeeze() Trace",
+      difficulty: "medium",
+      question: "Each cached transition in a replay buffer is a 5-tuple `(state, next_state, action, reward, done)` with shapes `(4, 84, 84)`, `(4, 84, 84)`, `(1,)`, `(1,)`, `(1,)`. During recall of `batch_size = 32` transitions:\n```python\nbatch = random.sample(memory, 32)\nstate, next_state, action, reward, done = map(torch.stack, zip(*batch))\naction_sq = action.squeeze()\n```\nWhat are the shapes of `state`, `action` (before `.squeeze()`), and `action_sq`?",
+      options: [
+        "`state`: `(32, 4, 84, 84)`, `action`: `(32,)`, `action_sq`: `()` (0D scalar)",
+        "`state`: `(32, 4, 84, 84)`, `action`: `(32, 1)`, `action_sq`: `(32,)`",
+        "`state`: `(4, 32, 84, 84)`, `action`: `(1, 32)`, `action_sq`: `(32,)`"
+      ],
+      answerIndex: 1,
+      explanation: "`zip(*batch)` groups all 32 items by field. `torch.stack` inserts a new leading batch dimension (`dim=0` by default), so stacking `32` tensors of shape `(4, 84, 84)` produces `state: (32, 4, 84, 84)`, and stacking `32` tensors of shape `(1,)` produces `action: (32, 1)`. Calling `.squeeze()` removes the size-1 trailing dimension to give `action_sq: (32,)` for 1D indexing into `Q(s, a)`. Option A misses the `(1,)` dimension before `.squeeze()`; Option C stacks along `dim=1` instead of `dim=0`.",
+      sourceSection: "## Implementing a Deep RL algorithm"
+    },
+    {
+      id: "12-q36",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Dueling DQN Value & Advantage Stream Shape Trace",
+      difficulty: "hard",
+      question: "A Dueling DQN replaces a standard linear Q-head with separate state-value ($V$) and action-advantage ($A$) streams for `num_actions = 6`. Given flattened backbone features `feat` of shape `(32, 3136)`:\n```python\nh = F.relu(nn.Linear(3136, 512)(feat))\nV = nn.Linear(512, 1)(h)\nA = nn.Linear(512, 6)(h)\nA_mean = A.mean(dim=1, keepdim=True)\nQ = V + (A - A_mean)\n```\nWhat are the exact shapes of `V`, `A`, `A_mean`, and `Q`?",
+      options: [
+        "`V`: `(32, 1)`, `A`: `(32, 6)`, `A_mean`: `(32,)`, `Q`: `(32, 32)`",
+        "`V`: `(32, 6)`, `A`: `(32, 6)`, `A_mean`: `(1, 6)`, `Q`: `(32, 6)`",
+        "`V`: `(32, 1)`, `A`: `(32, 6)`, `A_mean`: `(32, 1)`, `Q`: `(32, 6)`"
+      ],
+      answerIndex: 2,
+      explanation: "`h` has shape `(32, 512)`. `V = Linear(512, 1)(h)` outputs `(32, 1)`, and `A = Linear(512, 6)(h)` outputs `(32, 6)`. Taking `A.mean(dim=1, keepdim=True)` averages over the `6` actions while keeping axis 1, giving `A_mean: (32, 1)`. Broadcasting `(32, 1) + ((32, 6) - (32, 1))` cleanly yields `Q: (32, 6)`. Option A omits `keepdim=True` (which would fail to broadcast `(32, 6) - (32,)`), and Option B averages across the batch (`dim=0`) and misstates `V`'s output size.",
+      sourceSection: "## Implementing a Deep RL algorithm"
+    },
+    {
+      id: "12-q37",
+      type: "mcq",
+      category: "code",
+      archetype: "param_count",
+      topic: "Dueling Double DQN Linear Head Trainable Parameter Count",
+      difficulty: "hard",
+      question: "A Double DQN module contains a trainable `self.prediction` network and a frozen copy `self.target` (`p.requires_grad = False`). Each network ends with this Dueling Q-head (`bias=True` for all `Linear` layers; `ReLU` has 0 parameters):\n```python\nshared = nn.Linear(3136, 512, bias=True)\nval    = nn.Linear(512, 1, bias=True)\nadv    = nn.Linear(512, 6, bias=True)\n```\nHow many **trainable** parameters does the full Double DQN module hold across this head?",
+      options: [
+        "`1,609,735`",
+        "`3,219,470`",
+        "`1,609,216`"
+      ],
+      answerIndex: 0,
+      explanation: "Only `self.prediction` is trainable (`self.target` has `requires_grad=False`):\n- `shared: Linear(3136, 512, bias=True)`: $3{,}136 \\times 512 + 512 = 1{,}605{,}632 + 512 = 1{,}606{,}144$.\n- `val: Linear(512, 1, bias=True)`: $512 \\times 1 + 1 = 513$.\n- `adv: Linear(512, 6, bias=True)`: $512 \\times 6 + 6 = 3{,}078$.\nTotal trainable $= 1{,}606{,}144 + 513 + 3{,}078 = 1{,}609{,}735$. Option B counts the frozen `self.target` copy as trainable (`2 * 1,609,735 = 3,219,470`); Option C omits all `512 + 1 + 6 = 519` bias terms (`1,609,216`).",
+      sourceSection: "## Implementing a Deep RL algorithm"
+    },
+    {
+      id: "12-q38",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Missing optimizer.zero_grad() in DQN Update Function",
+      difficulty: "medium",
+      question: "In a Double DQN agent's weight-update helper called every `learn_every = 3` steps:\n```python\ndef update_Q_prediction(self, td_est, td_tgt):\n    loss = self.loss_fn(td_est, td_tgt)\n    loss.backward()\n    self.optimizer.step()\n    return loss.item()\n```\nWhat happens during training as `update_Q_prediction` is invoked thousands of times?",
+      options: [
+        "PyTorch raises a `RuntimeError` on the second call because `loss.backward()` refuses to overwrite non-empty `.grad` buffers without `zero_grad()`.",
+        "Gradients accumulate unboundedly across all past mini-batches because `self.optimizer.zero_grad()` is missing, causing erratic updates and Q-value divergence.",
+        "The model weights remain completely frozen at initialisation because `self.optimizer.step()` requires `self.optimizer.zero_grad()` to unlock parameter updates."
+      ],
+      answerIndex: 1,
+      explanation: "PyTorch's `.backward()` *adds* newly computed gradients into existing `param.grad` buffers rather than overwriting them. Omitting `self.optimizer.zero_grad()` before `loss.backward()` accumulates every past mini-batch's TD gradient into `param.grad`, producing huge, stale gradient sums that rapidly destabilise Q-values. Option A is false (PyTorch intentionally allows gradient accumulation without raising), and Option C is false (`step()` still updates weights using the corrupted gradients).",
+      sourceSection: "## Implementing a Deep RL algorithm"
+    },
+    {
+      id: "12-q39",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Shallow Alias Instead of copy.deepcopy() for Target Network",
+      difficulty: "hard",
+      question: "While initialising a Double DQN module, a student writes a shallow assignment instead of `copy.deepcopy`:\n```python\nself.prediction = build_conv_qnet(input_dim, output_dim)\nself.target = self.prediction\nfor p in self.target.parameters():\n    p.requires_grad = False\n```\nWhat happens as soon as the agent calls `loss.backward()` on its first learning step?",
+      options: [
+        "Training succeeds normally with an online Q-network, but `self.target` never syncs because `load_state_dict` cannot copy weights between identical modules.",
+        "`self.prediction` stays trainable while only `self.target` is frozen, because Python automatically copies `nn.Module` parameters on attribute assignment.",
+        "`self.target` and `self.prediction` alias the exact same object, so the loop freezes `self.prediction` too and `loss.backward()` crashes with `does not require grad`."
+      ],
+      answerIndex: 2,
+      explanation: "In Python, `self.target = self.prediction` binds both attributes to the exact same `nn.Module` instance in memory (no copy is made). Setting `p.requires_grad = False` on `self.target.parameters()` therefore freezes `self.prediction`'s parameters as well! Consequently `td_est` has `requires_grad=False`, and `loss.backward()` immediately raises `RuntimeError: element 0 of tensors does not require grad and does not have a grad_fn`. Using `copy.deepcopy(self.prediction)` creates an independent frozen copy. Options A and B misstate Python reference semantics.",
+      sourceSection: "## Implementing a Deep RL algorithm"
+    },
+    {
+      id: "12-q40",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Double DQN Target Calculation",
+      difficulty: "hard",
+      question: "In a 2-action Double DQN update with discount factor $\\gamma = 0.9$, a non-terminal transition (`done = False`) yields reward $R_{t+1} = 2.0$. At the next state $S_{t+1}$, the online network outputs $Q_{\\text{pred}}(S_{t+1}) = [4.0,\\; 5.0]$ while the frozen target network outputs $Q_{\\text{target}}(S_{t+1}) = [6.0,\\; 3.0]$. What is the exact Double DQN target $L_{\\text{target}} = R_{t+1} + \\gamma\\, Q_{\\text{target}}(S_{t+1}, \\arg\\max_a Q_{\\text{pred}}(S_{t+1}, a))$?",
+      options: [
+        "$7.4$",
+        "$6.5$",
+        "$4.7$"
+      ],
+      answerIndex: 2,
+      explanation: "Double DQN decouples action selection from value evaluation: first select the greedy next action using the online network, $a^* = \\arg\\max_a Q_{\\text{pred}}(S_{t+1}, a) = \\arg\\max([4.0, 5.0]) = 1$. Then evaluate action $a^* = 1$ using the frozen target network: $Q_{\\text{target}}(S_{t+1}, 1) = 3.0$. The TD target is therefore $2.0 + 0.9 \\times 3.0 = 4.7$. Option A ($2.0 + 0.9 \\times 6.0 = 7.4$) computes standard DQN's $\\max_a Q_{\\text{target}}$, which suffers from overestimation bias; Option B ($2.0 + 0.9 \\times 5.0 = 6.5$) mistakenly evaluates the target using $Q_{\\text{pred}}$ instead of $Q_{\\text{target}}$.",
+      sourceSection: "## Implementing a Deep RL algorithm"
     }
   ]
 });

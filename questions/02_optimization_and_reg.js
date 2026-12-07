@@ -448,6 +448,244 @@ window.QUIZ_BANK.push({
       answerIndex: 1,
       explanation: "Using `test_loader` to select `best_wd` turns the test set into a validation set (test-set leakage): choosing the maximum accuracy over multiple candidates fits the hyperparameter choice to the test set's quirks, making `best_acc` optimistically biased. The corrected workflow tunes `wd` on a separate `val_loader` and evaluates the single final chosen model on `test_loader` exactly once at the end. Option A misses the leakage entirely (`train_model` trains fresh models), and Option C worsens test-set overfitting by searching over 50 candidates on `test_loader`.",
       sourceSection: "## 2. Parameters and hyperparameters of a network"
+    },
+    {
+      id: "02-q27",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "SGD With Momentum Dynamics",
+      difficulty: "medium",
+      question: "How does adding `momentum=0.9` to `torch.optim.SGD` improve optimisation on an ill-conditioned loss surface with steep ravine walls and a shallow valley floor?",
+      options: [
+        "It keeps an exponential moving average of past gradients, damping steep-wall oscillations while speeding up along the valley.",
+        "It rescales each parameter's learning rate inversely by the running sum of its squared gradients, automatically shrinking steps along steep coordinates.",
+        "It computes exact second-order Hessian curvature at every mini-batch step to jump directly to the nearest stationary point in one iteration."
+      ],
+      answerIndex: 0,
+      explanation: "SGD with momentum maintains a velocity vector $v_t = \\beta v_{t-1} + g_t$ (exponential moving average of gradients). Oscillating gradient components across steep ravine walls cancel out in the moving average, while consistent components along the valley reinforce each other and speed up progress. Option B describes adaptive methods like RMSProp/AdaGrad/Adam rather than momentum, and Option C describes Newton's method.",
+      sourceSection: "## 4. Batch, mini-batch, and stochastic gradient descent"
+    },
+    {
+      id: "02-q28",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Adam Adaptive Per-Parameter Updates",
+      difficulty: "hard",
+      question: "Why does `torch.optim.Adam` often converge faster than plain `SGD` without extensive learning-rate tuning when parameters across different layers have very different gradient magnitudes?",
+      options: [
+        "Adam normalises all hidden activations to zero mean and unit variance at every forward pass, eliminating scale differences between layers.",
+        "Adam tracks bias-corrected running first and second gradient moments, scaling each parameter's step by its root mean squared gradient.",
+        "Adam automatically switches from mini-batch gradient descent to full-batch gradient descent once training loss drops below a fixed threshold."
+      ],
+      answerIndex: 1,
+      explanation: "Adam maintains per-parameter moving averages of the gradient ($m_t$, first moment / momentum) and squared gradient ($v_t$, second moment) with bias correction, updating via $\\hat{m}_t / (\\sqrt{\\hat{v}_t} + \\epsilon)$. Dividing by $\\sqrt{\\hat{v}_t}$ normalises step sizes per parameter regardless of raw gradient scale. Option A describes BatchNorm, and Option C is false (Adam never changes batch size).",
+      sourceSection: "## 4. Batch, mini-batch, and stochastic gradient descent"
+    },
+    {
+      id: "02-q29",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Inverted Dropout Scaling in PyTorch",
+      difficulty: "medium",
+      question: "In PyTorch, `nn.Dropout(p=0.5)` zeroes half of a layer's activations during `model.train()` and acts as the identity during `model.eval()`. How does PyTorch keep expected activation magnitudes consistent between training and inference?",
+      options: [
+        "During `model.eval()`, PyTorch automatically multiplies every surviving neuron's output by $(1 - p)$ to match the smaller training sum.",
+        "During `model.train()`, PyTorch doubles the learning rate of the following `nn.Linear` layer to compensate for the dropped activations.",
+        "During `model.train()`, PyTorch scales surviving activations by $1 / (1 - p)$ (inverted dropout), so inference needs no rescaling."
+      ],
+      answerIndex: 2,
+      explanation: "PyTorch uses **inverted dropout**: during `train()`, non-dropped activations are multiplied by $1 / (1 - p)$ (e.g., $2\\times$ when $p = 0.5$) so their expected value matches the un-dropped layer. At inference (`eval()`), `Dropout` simply passes activations through unchanged with zero extra computation. Option A describes classic (non-inverted) dropout rather than PyTorch's implementation, and Option B is false.",
+      sourceSection: "## 5. Bias and variance, and regularisers:"
+    },
+    {
+      id: "02-q30",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Smooth Activations (Mish) vs ReLU & tanh",
+      difficulty: "hard",
+      question: "What architectural advantage does a smooth activation such as `Mish` ($x \\cdot \\tanh(\\ln(1 + e^x))$) offer over both `tanh` and standard `ReLU` in deeper feed-forward networks?",
+      options: [
+        "It stays unbounded above (avoiding `tanh` saturation) while keeping smooth non-zero negative gradients (mitigating dead `ReLU`).",
+        "It bounds all layer outputs strictly inside $(-1, 1)$ like `tanh` while guaranteeing strictly linear unit slope for all negative inputs.",
+        "It introduces two trainable shape parameters per neuron that adapt the activation curvature automatically via backpropagation."
+      ],
+      answerIndex: 0,
+      explanation: "For $x > 0$, `Mish` grows nearly linearly ($\\approx x$), avoiding the positive saturation of `tanh` and `Sigmoid`. For $x < 0$, unlike `ReLU` (which is identically $0$ with zero derivative), `Mish` is smooth and allows a small negative dip with non-zero gradients, reducing dying-neuron issues. Option B is false (`Mish` is unbounded above and decays toward `0` as $x \\to -\\infty$), and Option C is false (`Mish` has `0` trainable parameters).",
+      sourceSection: "## 2.1 Activation functions"
+    },
+    {
+      id: "02-q31",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Retraining on Train + Validation Before Test",
+      difficulty: "medium",
+      question: "After tuning architecture, learning rate, and regularisation strength on a validation split, why do practitioners sometimes retrain the chosen configuration on the **combined training + validation** sets before running the final test evaluation?",
+      options: [
+        "Combining training and validation data removes any bias introduced by random weight initialisation, guaranteeing higher test accuracy.",
+        "Once hyperparameters are fixed, pooling both splits gives more training data for final weights—provided no further tuning occurs on the test set.",
+        "Retraining on the combined split allows the model to use test-set gradients safely without causing data leakage into hyperparameter selection."
+      ],
+      answerIndex: 1,
+      explanation: "Once all hyperparameters (including epoch count / schedule) are locked in using the validation set, retraining the final model on `train + val` leverages 100% of non-test data to reduce variance before a single, strictly held-out test evaluation. Option A is false (random initialisation still varies), and Option C is false (the test set is never used for gradients or tuning).",
+      sourceSection: "## 2. Parameters and hyperparameters of a network"
+    },
+    {
+      id: "02-q32",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Batch Normalisation & Small-Batch Instability",
+      difficulty: "hard",
+      question: "Adding `nn.BatchNorm1d` layers to a 4-layer FFN lets you raise the learning rate by $5\\times$ and speeds convergence at `batch_size=64`, yet dropping `batch_size` to `2` makes training erratic and hurts validation accuracy. Why?",
+      options: [
+        "At `batch_size=2`, `BatchNorm1d` disables its learnable $\\gamma, \\beta$ parameters and reverts to fixed identity scaling across all channels.",
+        "At `batch_size=2`, `BatchNorm1d` switches automatically to stored running statistics during training, preventing gradients from updating early layers.",
+        "With only 2 samples per batch, empirical mean/variance estimates are very noisy, destabilising both normalised activations and running stats."
+      ],
+      answerIndex: 2,
+      explanation: "At `batch_size=64`, `BatchNorm1d` estimates channel means and variances accurately, smoothing the loss landscape and allowing higher learning rates. At `batch_size=2`, per-batch mean and variance estimates have extreme sampling noise, corrupting forward normalisation and causing inaccurate running averages for `eval()`. Options A and B describe behaviours that `BatchNorm1d` does not perform.",
+      sourceSection: "## 5. Bias and variance, and regularisers:"
+    },
+    {
+      id: "02-q33",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Multi-Label vs Multi-Class Loss Mismatch",
+      difficulty: "medium",
+      question: "A classifier must predict 5 **independent, non-mutually-exclusive** medical findings per X-ray (a single scan can exhibit 0, 1, or multiple findings at once). A student trains with 5 output logits, `Softmax`, and `CrossEntropyLoss`, and observes poor recall whenever two findings co-occur. Why, and what fixes it?",
+      options: [
+        "`Softmax` forces the 5 outputs to sum to `1` (mutually exclusive competition); use independent `Sigmoid` probabilities via `nn.BCEWithLogitsLoss` instead.",
+        "`CrossEntropyLoss` only supports up to 4 simultaneous target classes; switching to `nn.MSELoss` on `Softmax` outputs resolves the competition.",
+        "`Softmax` compresses multi-label logits into $[-1, 1]$; replacing `Softmax` with `nn.LogSoftmax` and `nn.NLLLoss` allows multiple classes to reach probability `1.0`."
+      ],
+      answerIndex: 0,
+      explanation: "Because `Softmax` normalises $\\sum_{j=1}^5 p_j = 1$, raising one finding's probability necessarily suppresses the others—making it mathematically incompatible with multi-label co-occurrence. Multi-label classification requires 5 independent Bernoulli outputs (one `Sigmoid` per label), trained cleanly with `nn.BCEWithLogitsLoss()` on multi-hot float targets. Option B is false (`CrossEntropyLoss` supports arbitrary $M$, and `Softmax` still sums to `1`), and Option C is false (`LogSoftmax` + `NLLLoss` is identical to `CrossEntropyLoss`).",
+      sourceSection: "## 2.2 Loss functions"
+    },
+    {
+      id: "02-q34",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Early Stopping as Implicit Regularisation",
+      difficulty: "hard",
+      question: "During 30 epochs of training an unregularised FFN on MNIST, training loss falls monotonically to `0.000`, while validation loss hits a minimum of `0.081` at epoch 12 and rises to `0.125` by epoch 30. How does **early stopping** (retaining the epoch-12 checkpoint) relate to the bias–variance trade-off?",
+      options: [
+        "It adds an explicit $L_1$ penalty term to the loss after epoch 12, forcing redundant hidden weights toward exact zero while training continues.",
+        "It acts as implicit regularisation: stopping before memorisation limits capacity and reduces variance without altering the loss.",
+        "It reduces model bias by preventing gradient descent from entering flat regions of the training loss landscape after epoch 12."
+      ],
+      answerIndex: 1,
+      explanation: "Stopping training when validation loss reaches its minimum (epoch 12) prevents the optimiser from continuing to grow weight norms and overfit training noise—acting as an **implicit regulariser** that curbs variance without modifying the objective function. Option A confuses early stopping with explicit $L_1$ regularisation, and Option C confuses variance reduction with bias reduction.",
+      sourceSection: "## 5. Bias and variance, and regularisers:"
+    },
+    {
+      id: "02-q35",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "NLLLoss + LogSoftmax vs CrossEntropyLoss(reduction='sum')",
+      difficulty: "medium",
+      question: "Given raw `logits` of shape `(32, 5)` and integer class labels `y` of shape `(32,)` (`torch.long`), trace:\n```python\nlog_p = F.log_softmax(logits, dim=1)\nloss_a = nn.NLLLoss(reduction='mean')(log_p, y)\nloss_b = nn.CrossEntropyLoss(reduction='sum')(logits, y)\n```\nWhat are the shapes of `log_p`, `loss_a`, and `loss_b`, and how do their scalar values relate?",
+      options: [
+        "`log_p`: `(32, 5)`, `loss_a`: `(32,)`, `loss_b`: `(32,)`, with `loss_b == loss_a` element-wise",
+        "`log_p`: `(32, 1)`, `loss_a`: `()`, `loss_b`: `()`, with `loss_b == 5 * loss_a`",
+        "`log_p`: `(32, 5)`, `loss_a`: `()`, `loss_b`: `()`, with `loss_b == 32 * loss_a`"
+      ],
+      answerIndex: 2,
+      explanation: "`F.log_softmax(logits, dim=1)` preserves shape `(32, 5)`. Both `reduction='mean'` and `reduction='sum'` reduce the 32 per-sample losses to 0-D scalar tensors `()`. Since `CrossEntropyLoss` computes `NLLLoss(log_softmax(logits, dim=1), y)`, summing over all 32 samples (`loss_b`) equals `32 * loss_a` (up to floating-point precision). Option A mistakes scalar reductions for `reduction='none'`; Option B wrongly collapses `dim=1` and multiplies by `C=5` instead of `B=32`.",
+      sourceSection: "## 2.2 Loss functions"
+    },
+    {
+      id: "02-q36",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "BatchNorm1d Channel Axis for 2D vs 3D Tensors",
+      difficulty: "hard",
+      question: "Consider `bn = nn.BatchNorm1d(64)` evaluated on two tensors in `train()` mode:\n```python\nx1 = torch.randn(16, 64)\nx2 = torch.randn(16, 10, 64)\ny1 = bn(x1)\ny2 = bn(x2)\n```\nWhat happens on `y1 = bn(x1)` and `y2 = bn(x2)`?",
+      options: [
+        "`y1` has shape `(16, 64)`, while `bn(x2)` raises a `RuntimeError` because 3D `BatchNorm1d` expects `(N, C, L)` with `C=64` at `dim=1`, not `dim=2`.",
+        "Both succeed: `y1` has shape `(16, 64)` and `y2` has shape `(16, 10, 64)` because `BatchNorm1d` always normalises over the last dimension.",
+        "`bn(x1)` raises a `RuntimeError` because `BatchNorm1d` requires a 3D `(N, C, L)` tensor, while `y2` succeeds with shape `(16, 10, 64)`."
+      ],
+      answerIndex: 0,
+      explanation: "PyTorch's `nn.BatchNorm1d(C)` accepts 2D `(N, C)` or 3D `(N, C, L)` tensors—always expecting the channel/feature dimension `C` at **`dim=1`**. Thus `bn(x1)` cleanly returns `(16, 64)`, whereas `bn(x2)` sees `dim=1` of size `10 != 64` and raises `RuntimeError: running_mean should contain 10 elements not 64` (fix via `bn(x2.transpose(1, 2)).transpose(1, 2)`). Option B confuses `BatchNorm1d` with `LayerNorm`/`Linear` (last dim), and Option C falsely claims 2D `(N, C)` is unsupported.",
+      sourceSection: "## 5. Bias and variance, and regularisers:"
+    },
+    {
+      id: "02-q37",
+      type: "mcq",
+      category: "code",
+      archetype: "param_count",
+      topic: "BatchNorm1d affine=False vs affine=True Parameter Count",
+      difficulty: "medium",
+      question: "Compute the exact number of **trainable** parameters in the network below (`nn.BatchNorm1d(C, affine=True)` has `2 * C` trainable parameters; `affine=False` has `0` trainable parameters; `nn.ReLU()` has `0`):\n```python\nnn.Sequential(\n    nn.Linear(100, 40, bias=False),\n    nn.BatchNorm1d(40, affine=False),\n    nn.ReLU(),\n    nn.Linear(40, 20, bias=False),\n    nn.BatchNorm1d(20, affine=True),\n    nn.ReLU(),\n    nn.Linear(20, 5, bias=True)\n)\n```",
+      options: [
+        "`5,025`",
+        "`4,945`",
+        "`4,905`"
+      ],
+      answerIndex: 1,
+      explanation: "Summing trainable parameters layer by layer:\n- `Linear(100, 40, bias=False)`: $100 \\times 40 = 4,000$\n- `BatchNorm1d(40, affine=False)`: `0` (no trainable $\\gamma, \\beta$)\n- `Linear(40, 20, bias=False)`: $40 \\times 20 = 800$\n- `BatchNorm1d(20, affine=True)`: $2 \\times 20 = 40$ ($\\gamma, \\beta$)\n- `Linear(20, 5, bias=True)`: $20 \\times 5 + 5 = 105$\nTotal = $4,000 + 0 + 800 + 40 + 105 = 4,945$. Option A (`5,025`) mistakenly adds $2 \\times 40 = 80$ params for the `affine=False` BatchNorm; Option C (`4,905`) forgets the `40` trainable params of `BatchNorm1d(20, affine=True)`.",
+      sourceSection: "## 5. Bias and variance, and regularisers:"
+    },
+    {
+      id: "02-q38",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Double Sigmoid Before BCEWithLogitsLoss",
+      difficulty: "medium",
+      question: "A binary classifier defines its forward pass and loss function as:\n```python\ndef forward(self, x):\n    return torch.sigmoid(self.fc2(F.relu(self.fc1(x))))\n\ncriterion = nn.BCEWithLogitsLoss()\n```\nWhat happens during training?",
+      options: [
+        "PyTorch raises a `ValueError` because `BCEWithLogitsLoss` inspects `grad_fn` and rejects tensors already passed through `torch.sigmoid`.",
+        "Training converges twice as fast because applying `torch.sigmoid` twice sharpens predicted probabilities toward `0` and `1`.",
+        "`BCEWithLogitsLoss` applies a second `Sigmoid` to inputs in $(0, 1)$, restricting predicted probabilities to $(0.5, 0.731)$ and stalling learning."
+      ],
+      answerIndex: 2,
+      explanation: "`nn.BCEWithLogitsLoss()` combines `Sigmoid` + `BCELoss` internally for numerical stability and expects raw unbounded logits in $(-\\infty, +\\infty)$. Passing `torch.sigmoid(...)` outputs in $(0, 1)$ applies `Sigmoid` a second time, trapping probabilities in $(\\sigma(0), \\sigma(1)) \\approx (0.5, 0.731)$ so the model can never confidently predict class `0`! Fix by removing `torch.sigmoid` from `forward` (or using `nn.BCELoss()`). Options A and B are false.",
+      sourceSection: "## 2.2 Loss functions"
+    },
+    {
+      id: "02-q39",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Passing Raw Logits Into nn.NLLLoss()",
+      difficulty: "hard",
+      question: "A 10-class classifier returns **raw unbounded logits** (no `LogSoftmax`) from `forward(x)`, but the training loop uses:\n```python\ncriterion = nn.NLLLoss()\nloss = criterion(logits, y)\n```\nWhat happens to the loss and weights during training?",
+      options: [
+        "`NLLLoss` computes $-z_{y_i}$ with no log-sum-exp term, so loss plunges to $-\\infty$ as logits grow arbitrarily large.",
+        "`NLLLoss` raises a `RuntimeError` on the first batch because it validates that every input row sums to `1.0` after exponentiation.",
+        "Training behaves identically to `nn.CrossEntropyLoss()` because `NLLLoss` automatically inserts `F.log_softmax` when positive inputs are detected."
+      ],
+      answerIndex: 0,
+      explanation: "`nn.NLLLoss()` assumes its inputs are already log-probabilities in $(-\\infty, 0]$ from `LogSoftmax`, so it simply indexes and negates the true class entry: $-\\text{input}[i, y_i]$. Given raw unbounded logits, the optimiser drives every logit toward $+\\infty$ to push $-z_{y_i} \\to -\\infty$ without any competing normalisation against wrong classes—collapsing classification quality. Options B and C are false (`NLLLoss` neither validates nor inserts `LogSoftmax`).",
+      sourceSection: "## 2.2 Loss functions"
+    },
+    {
+      id: "02-q40",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Learning Paradigms",
+      difficulty: "medium",
+      question: "How does **self-supervised learning** (such as predicting randomly masked pixels of an image or predicting the next token in a text corpus) differ conceptually from standard supervised learning and classical unsupervised clustering?",
+      options: [
+        "It uses standard supervised loss functions (e.g., MSE or Cross-Entropy) against pretext targets derived automatically from unlabelled inputs rather than external human annotations.",
+        "It replaces gradient-based loss minimisation with a reward signal computed from environment interactions after each sequence of predictions completes.",
+        "It trains a generative model without any loss function on target tensors, relying exclusively on pairwise distance matrices between input feature vectors."
+      ],
+      answerIndex: 0,
+      explanation: "Self-supervised learning avoids manual human labelling by constructing pretext input–target pairs directly from raw unlabelled data (e.g., masked image $\\to$ original image, prefix tokens $\\to$ next token), then training with standard supervised objectives like MSE or Cross-Entropy. Option B describes reinforcement learning, and Option C describes classical distance-based clustering rather than self-supervised neural training.",
+      sourceSection: "## 1. Supervised VS unsupervised learning"
     }
   ]
 });

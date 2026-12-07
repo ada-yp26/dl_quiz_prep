@@ -448,6 +448,227 @@ window.QUIZ_BANK.push({
       answerIndex: 1,
       explanation: "Tracking autograd over `T = 1000` sequential U-Net passes builds a 1,000-step computation graph and triggers GPU OOM (and `model.eval()` is needed for `BatchNorm2d`/`Dropout`); meanwhile, `z = torch.randn_like(x)` injects fresh Gaussian noise at the final step `t == 0` instead of setting `z = 0`. Option A is false (`T-1 -> 0` is the right reverse order and `.expand(B)` works on a 0D tensor), and Option C is false (reverse diffusion starts from `torch.randn` and clamping is standard).",
       sourceSection: "### **Reverse diffusion**"
+    },
+    {
+      id: "09-q27",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Per-Sample Random Timestep Sampling",
+      difficulty: "medium",
+      question: "During DDPM mini-batch training (`batch_size = 64`), why do we draw an independent random timestep `t_i ~ Uniform{0, ..., T-1}` for *each* image in the batch rather than assigning one shared timestep `t` to the whole batch?",
+      options: [
+        "PyTorch's `SinusoidalPositionEmbeddings` requires all 64 integer timesteps in `t` to be strictly unique, raising an index collision error if two samples share the same `t`.",
+        "Using a shared timestep `t` makes the closed-form forward equation $x_t = \\sqrt{\\bar\\alpha_t}x_0 + \\sqrt{1-\\bar\\alpha_t}\\epsilon$ mathematically invalid across a batch.",
+        "Independent per-image timesteps mix noise levels across `[0, T]` in every step, lowering gradient variance and avoiding single-step overfitting."
+      ],
+      answerIndex: 2,
+      explanation: "Giving each image in the batch its own random $t_i \\in [0, T-1]$ ensures every mini-batch gradient averages across light, medium, and heavy noise levels simultaneously, reducing gradient variance and preventing the U-Net from oscillating between timesteps. Option A is false (duplicate timesteps are completely valid and actually used during reverse sampling), and Option B is false (broadcasting works with a shared `t`).",
+      sourceSection: "## 1.3. Forward diffusion process & ## 1.5. Model training"
+    },
+    {
+      id: "09-q28",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Why Pixel-Space DDPMs Use a U-Net",
+      difficulty: "medium",
+      question: "Why is a U-Net with encoder-to-decoder skip connections the standard architecture for predicting $\\epsilon_\\theta(x_t, t)$ in pixel-space DDPMs?",
+      options: [
+        "Predicted noise $\\epsilon_\\theta$ must match $x_t$'s resolution: bottleneck layers capture global structure while skips preserve fine spatial detail.",
+        "A U-Net is required because its encoder outputs a low-dimensional Gaussian mean $\\mu$ and log-variance $\\log \\sigma^2$ that are regularised by a KL divergence term at the bottleneck.",
+        "U-Net skip connections bypass `SinusoidalPositionEmbeddings` in the decoder so that fine-resolution layers denoise pixels without depending on the timestep $t$."
+      ],
+      answerIndex: 0,
+      explanation: "Denoising requires outputting a noise tensor $\\epsilon_\\theta$ of the exact same `(B, C, H, W)` shape as $x_t$. A U-Net combines a multi-scale receptive field (capturing global semantics at the bottleneck) with skip connections that pass fine spatial details directly to matching decoder resolutions. Option B confuses a DDPM U-Net with a VAE, and Option C is false (decoder blocks are also conditioned on `t_embed`).",
+      sourceSection: "## 2. *What* are diffusion models?"
+    },
+    {
+      id: "09-q29",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Why Single-Step x0 Recovery Fails",
+      difficulty: "hard",
+      question: "Rearranging the forward equation $x_t = \\sqrt{\\bar\\alpha_t} x_0 + \\sqrt{1 - \\bar\\alpha_t} \\epsilon$ algebraically gives $\\hat{x}_0 = \\frac{x_t - \\sqrt{1 - \\bar\\alpha_t}\\epsilon_\\theta(x_t, t)}{\\sqrt{\\bar\\alpha_t}}$. Why do DDPMs perform $T$ small reverse steps instead of jumping straight from $x_T$ to $\\hat{x}_0$ in one shot?",
+      options: [
+        "Because $\\epsilon_\\theta(x_t, t)$ is trained only on timesteps $t < T/2$, making the network output undefined whenever evaluated at $t = T - 1$.",
+        "At large $t$, $\\bar\\alpha_t \\approx 0$ amplifies errors by $1/\\sqrt{\\bar\\alpha_t}$ and MSE averages plausible modes into blurry, unstable outputs.",
+        "Because rearranging the forward equation requires inverting `GroupNorm` and `SiLU` layers analytically, which is only possible when $\\beta_t$ is held constant across all $t$."
+      ],
+      answerIndex: 1,
+      explanation: "At $t \\approx T$, $x_T$ is nearly pure noise and $\\bar\\alpha_T \\approx 0$. Predicting $x_0$ in one shot forces the MSE-trained network to average over the entire distribution of plausible digits (producing a blurry mean) while dividing by tiny $\\sqrt{\\bar\\alpha_T}$ magnifies errors. Stepping gradually $x_T \\to x_{T-1} \\to \\dots \\to x_0$ breaks generation into tractable local Gaussian refinements. Options A and C are false.",
+      sourceSection: "### **Reverse process: Sampling and Langevin dynamics**"
+    },
+    {
+      id: "09-q30",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Clamping & Rescaling in DDPM Sampling",
+      difficulty: "medium",
+      question: "A DDPM is trained on images scaled to `[-1, 1]`. During reverse sampling, each step ends with `x = torch.clamp(x, -1, 1)`, and before plotting the final samples, the display helper applies `(x + 1) / 2`. Why are both operations performed?",
+      options: [
+        "`torch.clamp(x, -1, 1)` forces pixel variance to equal `1.0` for `GroupNorm`, while `(x + 1) / 2` converts grayscale tensors into 3-channel RGB images for `imshow`.",
+        "`torch.clamp(x, -1, 1)` removes all remaining Gaussian noise at `t == 0` so `z = 0` is unnecessary, while `(x + 1) / 2` restores the `28 x 28` spatial resolution.",
+        "`torch.clamp(x, -1, 1)` bounds iterative drift inside the `[-1, 1]` training range, while `(x + 1) / 2` rescales `[-1, 1]` back to `[0, 1]` for display."
+      ],
+      answerIndex: 2,
+      explanation: "Because Gaussian reverse updates can push pixel values outside `[-1, 1]`, clamping keeps trajectories bounded within the training data support and avoids compounding drift over 1,000 steps. After sampling finishes, `(x + 1) / 2` linearly maps `[-1, 1]` back to `[0, 1]` expected by image visualisers. Options A and B misstate the purpose of both operations.",
+      sourceSection: "## 1.1. Dataset preparation & ### **Reverse diffusion**"
+    },
+    {
+      id: "09-q31",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Comparing VAEs, GANs, and Diffusion Models",
+      difficulty: "hard",
+      question: "Which summary accurately compares the core strengths and limitations of **VAEs**, **GANs**, and **Diffusion Models (DDPMs)**?",
+      options: [
+        "**VAEs**: stable training, fast one-shot sampling, explicit latent space, blurrier outputs; **GANs**: fast one-shot sampling, sharp outputs, unstable training & mode collapse; **DDPMs**: stable training, sharp & diverse outputs, slow multi-step sampling.",
+        "**VAEs**: unstable min-max training, sharp outputs, slow iterative sampling; **GANs**: stable MSE training, explicit latent space, blurry outputs; **DDPMs**: fast one-shot sampling, sharp outputs, high mode collapse.",
+        "**VAEs**: stable training, sharp outputs, no latent space; **GANs**: stable training, explicit likelihood $p(x)$, slow sampling; **DDPMs**: unstable adversarial training, fast one-shot sampling, blurry outputs."
+      ],
+      answerIndex: 0,
+      explanation: "VAEs offer stable training, fast one-shot decoding, and a structured latent space, but pixel-wise MSE + Gaussian assumptions blur outputs. GANs achieve sharp one-shot samples without explicit likelihood assumptions, but suffer training instability and mode collapse. DDPMs combine stable MSE training with sharp, diverse generation, at the cost of slow iterative multi-step sampling. Options B and C scramble these trade-offs.",
+      sourceSection: "## 1. *Why* use diffusion models?"
+    },
+    {
+      id: "09-q32",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Forward Diffusion Pixel Histogram Evolution",
+      difficulty: "medium",
+      question: "Consider a single MNIST digit normalised to `[-1, 1]`. If you plot histograms of its pixel intensities at forward-diffusion timesteps $t = 0, 200, 600, 999$, how does the histogram shape evolve as $t$ increases?",
+      options: [
+        "It starts as a uniform flat distribution on `[-1, 1]` at $t = 0$ and splits into two sharp delta spikes at `-1` and `+1` as $t \\to 999$.",
+        "It starts bimodal (peaks near `-1` and `+1`) at $t = 0$, then smoothly merges into a unimodal $\\mathcal{N}(0, 1)$ bell curve as $\\bar\\alpha_t \\to 0$.",
+        "It remains strictly bounded inside `[-1, 1]` across all $t$, narrowing into a single sharp spike at `0` because $\\sqrt{\\bar\\alpha_t}$ shrinks pixel amplitudes to zero."
+      ],
+      answerIndex: 1,
+      explanation: "Clean normalised MNIST digits have mostly black background pixels (`-1`) and white stroke pixels (`+1`), producing a bimodal histogram at $t = 0$. As $t$ grows, $\\sqrt{\\bar\\alpha_t} \\to 0$ and $\\sqrt{1 - \\bar\\alpha_t} \\to 1$ in $x_t = \\sqrt{\\bar\\alpha_t} x_0 + \\sqrt{1 - \\bar\\alpha_t} \\epsilon$, so the distribution spreads beyond `[-1, 1]` and converges to a unimodal standard Gaussian $\\mathcal{N}(0, 1)$. Options A and C contradict the forward equation.",
+      sourceSection: "### **Forward diffusion**"
+    },
+    {
+      id: "09-q33",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Cosine Schedule Offset Parameter s",
+      difficulty: "hard",
+      question: "In the cosine variance schedule $f(t) = \\cos^2\\!\\left(\\frac{t/T + s}{1 + s} \\cdot \\frac{\\pi}{2}\\right)$ with $\\bar\\alpha_t = f(t)/f(0)$ and $\\beta_t = 1 - \\bar\\alpha_t / \\bar\\alpha_{t-1}$, why is a small positive offset $s = 0.0081$ included instead of setting $s = 0$?",
+      options: [
+        "Setting $s = 0$ makes $f(0) = 0$, causing an immediate division-by-zero `NaN` when computing $\\bar\\alpha_t = f(t) / f(0)$.",
+        "Setting $s = 0$ causes $\\beta_t$ to exceed `1.0` near $t = 0$, destroying the clean image completely within the first 10 timesteps.",
+        "Near $t = 0$, $\\cos^2(\\cdot)$ is nearly flat (zero slope), so $s = 0$ makes early $\\beta_t$ vanishingly small; a small $s > 0$ avoids overly tiny initial noise steps."
+      ],
+      answerIndex: 2,
+      explanation: "Because $\\frac{d}{du}\\cos^2(u) = 0$ at $u = 0$, setting $s = 0$ yields an almost flat $\\bar\\alpha_t$ near $t = 0$, making $\\beta_t$ extremely tiny so the network struggles to distinguish noisy images from clean ones at small $t$. Shifting slightly by $s = 0.0081$ keeps initial $\\beta_t$ small yet non-degenerate. Option A is false ($\\cos^2(0) = 1$, not `0`), and Option B reverses the behaviour near $t = 0$.",
+      sourceSection: "### **1.2. Cosine scheduling**"
+    },
+    {
+      id: "09-q34",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Role of Internal Residual Connections in DDPM U-Net",
+      difficulty: "hard",
+      question: "A DDPM U-Net already has long-range skip connections (`torch.cat([x, s], dim=1)`) linking encoder stages to decoder stages. Why does adding *local* internal residual connections inside each encoder and decoder block (`h += self.res(x)` and `return h + x`) still improve denoising quality?",
+      options: [
+        "Local skips ease gradient flow across stacked convolutions and let blocks learn incremental refinements.",
+        "Local residual shortcuts replace `torch.cat` in the decoder so skip features `s` no longer double the channel count entering `conv_block1`.",
+        "Local residual shortcuts eliminate the need to inject `t_embed` into `conv_block2`, cutting the number of time-projection linear layers in half."
+      ],
+      answerIndex: 0,
+      explanation: "Long-range U-Net skips preserve spatial detail across matching encoder/decoder scales, whereas local ResNet-style skips inside each block create short identity paths across stacked convolutions, improving gradient propagation in deep U-Nets and allowing blocks to learn residual refinements. Option B is false (`torch.cat([x, s], dim=1)` is still used), and Option C is false (`t_embed` is still injected into both conv blocks).",
+      sourceSection: "## 2. Fine-tuning our model"
+    },
+    {
+      id: "09-q35",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Sinusoidal Time Embedding Shape Trace",
+      difficulty: "medium",
+      question: "Trace the sinusoidal timestep embedding below for a batch of `64` random timesteps `t = torch.randint(0, 1000, (64,))` and `dim = 128`:\n```python\nhalf_dim = dim // 2\nfreqs = torch.exp(torch.arange(half_dim) * -(np.log(10000) / (half_dim - 1)))\nargs = t[:, None] * freqs[None, :]\nemb = torch.cat((args.sin(), args.cos()), dim=-1)\n```\nWhat are the shapes of `freqs`, `args`, and `emb`?",
+      options: [
+        "`freqs`: `(128,)`, `args`: `(64, 128)`, `emb`: `(64, 256)`",
+        "`freqs`: `(64,)`, `args`: `(64, 64)`, `emb`: `(64, 128)`",
+        "`freqs`: `(64,)`, `args`: `(64, 64)`, `emb`: `(128, 64)`"
+      ],
+      answerIndex: 1,
+      explanation: "`half_dim = 128 // 2 = 64`, so `freqs` has shape `(64,)`. Multiplying `t[:, None]` `(64, 1)` by `freqs[None, :]` `(1, 64)` broadcasts to `args` of shape `(64, 64)`. Concatenating `args.sin()` `(64, 64)` and `args.cos()` `(64, 64)` along `dim=-1` yields `emb` of shape `(64, 128)`. Option A forgets `dim // 2`, and Option C concatenates along `dim=0` instead of `dim=-1`.",
+      sourceSection: "## 1.4. Building the Diffusion model"
+    },
+    {
+      id: "09-q36",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Reverse Sampling Trajectory Slicing Trace",
+      difficulty: "hard",
+      question: "During DDPM reverse sampling (`T = 1000`, `B = 16`, `C = 1`, `H = W = 32`), each denoised batch `x` is recorded into `diffusion = torch.empty((1000, 16, 1, 32, 32))` at index `diffusion[t] = x` for `t = 999, 998, ..., 0`. After the loop completes, what is the shape of `traj = diffusion[::100, 0].flip(0)`, and what order of timesteps does `traj` contain?",
+      options: [
+        "`(10, 16, 1, 32, 32)`, ordered from `t = 0` (clean) to `t = 900` (noisy)",
+        "`(11, 1, 32, 32)`, ordered from `t = 999` (noisy) down to `t = 0` (clean)",
+        "`(10, 1, 32, 32)`, ordered from `t = 900` (noisy) down to `t = 0` (clean)"
+      ],
+      answerIndex: 2,
+      explanation: "Slicing `::100` along axis `0` (length `1000`) selects `10` indices: `0, 100, 200, ..., 900` (`999` is not included). Indexing `0` along axis `1` selects the first sample in the batch, dropping the batch axis to yield `(10, 1, 32, 32)`. Calling `.flip(0)` reverses the time axis from `[0, 100, ..., 900]` to `[900, 800, ..., 0]` (noisy $\\to$ clean). Option A retains the batch dimension and misses `.flip(0)`; Option B miscounts `len(range(0, 1000, 100))` as `11`.",
+      sourceSection: "### **Reverse process: Sampling and Langevin dynamics**"
+    },
+    {
+      id: "09-q37",
+      type: "mcq",
+      category: "code",
+      archetype: "param_count",
+      topic: "Full Residual EncBlock Parameter Count",
+      difficulty: "medium",
+      question: "How many total trainable parameters are in the time-conditioned residual U-Net `EncBlock` below (`in_c=64, out_c=128, embed_dim=128`, defaults: `bias=True` for `Conv2d`/`Linear`, `affine=True` for `GroupNorm`)?\n```python\n# conv_block1: Conv2d(64, 128, k=3, p=1) + Linear(128, 128) + GroupNorm(8, 128) + SiLU()\n# conv_block2: Conv2d(128, 128, k=3, p=1) + Linear(128, 128) + GroupNorm(8, 128) + SiLU()\n# res:         Conv2d(64, 128, k=1)\n# pool:        MaxPool2d(2, 2)\n```",
+      options: [
+        "`263,296`",
+        "`254,976`",
+        "`262,784`"
+      ],
+      answerIndex: 0,
+      explanation: "`SiLU` and `MaxPool2d` have `0` trainable params:\n- `conv_block1`: `Conv2d(64, 128, k=3)` $= 128(64 \\times 9 + 1) = 73,856$; `Linear(128, 128)` $= 128 \\times 128 + 128 = 16,512$; `GroupNorm(8, 128)` $= 2 \\times 128 = 256$ (subtotal `90,624`).\n- `conv_block2`: `Conv2d(128, 128, k=3)` $= 128(128 \\times 9 + 1) = 147,584$; `Linear(128, 128)` $= 16,512$; `GroupNorm(8, 128)` $= 256$ (subtotal `164,352`).\n- `res = Conv2d(64, 128, k=1)`: $128(64 \\times 1 + 1) = 8,320$.\nTotal $= 90,624 + 164,352 + 8,320 = 263,296$. Option B forgets the `res` `1x1` conv (`-8,320`), and Option C forgets both `GroupNorm` layers (`-512`).",
+      sourceSection: "## 2.1. Updated diffusion model"
+    },
+    {
+      id: "09-q38",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Using Single-Step alphas Instead of alphas_bar",
+      difficulty: "medium",
+      question: "Spot the bug in the forward diffusion helper below (where `betas = torch.linspace(1e-4, 0.02, 1000)` and `alphas = 1.0 - betas`):\n```python\ndef forward_diffusion(x0, t, e):\n    sqrt_a = torch.sqrt(alphas[t]).view(-1, 1, 1, 1)            # <-- bug\n    sqrt_one_minus_a = torch.sqrt(1.0 - alphas[t]).view(-1, 1, 1, 1)\n    return sqrt_a * x0 + sqrt_one_minus_a * e\n```\nHow does using `alphas` instead of `alphas_bar = torch.cumprod(alphas, dim=0)` break training and sampling?",
+      options: [
+        "At `t = 999`, `1.0 - alphas[999]` becomes negative, causing `torch.sqrt` to output `NaN` on the very first training batch.",
+        "At `t = 999`, `alphas[999] = 0.98` keeps ~99% of `x0` intact, so the model never learns to denoise pure $\\mathcal{N}(0, I)$ noise.",
+        "The U-Net converges faster to lower MSE and generates sharper digits because `alphas` avoids the linear schedule's premature collapse to pure noise."
+      ],
+      answerIndex: 1,
+      explanation: "Closed-form forward diffusion requires the cumulative product $\\bar\\alpha_t = \\prod_{i=1}^t \\alpha_i$ so that $x_T \\approx \\mathcal{N}(0, I)$. Using single-step $\\alpha_t = 1 - \\beta_t \\in [0.98, 0.9999]$ means even at $t = 999$, $x_{999} = \\sqrt{0.98} x_0 + \\sqrt{0.02}\\epsilon$ is still a nearly clean digit—creating a fatal train/test mismatch when reverse sampling starts from pure Gaussian noise. Option A is false (`1 - 0.98 = 0.02 > 0`), and Option C is false.",
+      sourceSection: "## 1.3. Forward diffusion process"
+    },
+    {
+      id: "09-q39",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Cosine Schedule Unrecomputed alphas_bar Bug",
+      difficulty: "hard",
+      question: "Spot the bug in the cosine schedule setup below (`T = 1000`), where `reverse_diffusion` computes `(1 - alphas[t]) / torch.sqrt(1.0 - alphas_bar[t])` for `t` from `999` down to `0`:\n```python\ny = torch.linspace(0, T, T + 1)  # length 1001\nalphas_bar = torch.cos(((y / T) + 0.0081) / 1.0081 * torch.pi * 0.5) ** 2\nalphas_bar = alphas_bar / alphas_bar[0]\nbetas = torch.clip(1 - (alphas_bar[1:] / alphas_bar[:-1]), 0.0001, 0.9999)\nalphas = 1.0 - betas\n# <-- missing: alphas_bar = torch.cumprod(alphas, dim=0)\n```\nWhat exact failure occurs if `alphas_bar` is not recomputed from the clipped `alphas`?",
+      options: [
+        "`betas` has length `1001` instead of `1000`, causing `fix_batch` to raise an `IndexError` when indexing `betas` at `t = 999`.",
+        "Leaving `alphas_bar` un-recomputed has no numerical effect at `t = 0` and only shifts the noise schedule by a harmless constant factor of `0.0081`.",
+        "`alphas_bar` keeps length `1001` with `alphas_bar[0] = 1.0`, causing division-by-zero (`1 / sqrt(0)` $\\to$ `NaN`) at `t = 0` and mismatching the clipped `1 - betas` product."
+      ],
+      answerIndex: 2,
+      explanation: "Because `alphas_bar = alphas_bar / alphas_bar[0]` sets `alphas_bar[0] = 1.0` (length `T + 1 = 1001`), failing to overwrite `alphas_bar = torch.cumprod(alphas, dim=0)` leaves `1.0 - alphas_bar[0] = 0.0`, triggering division-by-zero / `NaN` in `reverse_diffusion` at `t = 0`—and breaks consistency with the clipped `betas`. Option A is false (`alphas_bar[1:] / alphas_bar[:-1]` has length `1000`), and Option B misses the `t = 0` singularity.",
+      sourceSection: "### **1.2. Cosine scheduling & ### 1.3. Forward diffusion process**"
     }
   ]
 });

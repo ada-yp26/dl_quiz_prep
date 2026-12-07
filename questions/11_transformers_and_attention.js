@@ -449,6 +449,261 @@ window.QUIZ_BANK.push({
       answerIndex: 1,
       explanation: "Passing `(B, 7, 96)` into `RevIN(num_features=7)` triggers a broadcasting `RuntimeError` when multiplying the last dimension (`96`) by `affine_weight` of shape `(7,)`. Setting `num_features=96` silences the crash but computes mean/std along `dim=1` *across the 7 heterogeneous physical channels* instead of per-channel over the `96` time steps; the correct fix is `self.revin(x.transpose(1, 2), mode='norm').transpose(1, 2)`. Option A is wrong because it crashes immediately (and `reshape` scrambles channel/time alignment rather than transposing). Option C is wrong because `RevIN` has no power-of-2 restriction.",
       sourceSection: "## 3. Build and train a forecasting transformer"
+    },
+    {
+      id: "11-q27",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Encoder-Only vs Decoder-Only vs Encoder-Decoder Families",
+      difficulty: "medium",
+      question: "How do the three major Transformer architectural families—Encoder-Only (e.g., BERT, ViT), Decoder-Only (e.g., GPT), and Encoder-Decoder—differ in their attention masking and primary use cases?",
+      options: [
+        "Encoder-Only uses bidirectional self-attention for understanding/classification, Decoder-Only uses causal masking for generation, and Encoder-Decoder adds cross-attention for seq2seq.",
+        "Encoder-Only uses causal masking for image classification, Decoder-Only uses bidirectional self-attention for translation, and Encoder-Decoder removes self-attention entirely.",
+        "Encoder-Only and Decoder-Only both rely on encoder-decoder cross-attention layers, differing only in whether positional encodings are sinusoidal or learned during training."
+      ],
+      answerIndex: 0,
+      explanation: "Encoder-Only models apply unmasked bidirectional self-attention across all input tokens (ideal for representation learning and classification like BERT or ViT). Decoder-Only models apply causal masking so each token attends only to past positions (ideal for autoregressive language generation like GPT). Encoder-Decoder models pair a bidirectional encoder with a causally masked decoder connected via cross-attention (ideal for conditional sequence-to-sequence tasks like translation). Options B and C misstate the attention masks and sub-layers.",
+      sourceSection: "## 1. What is a transformer?"
+    },
+    {
+      id: "11-q28",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Sinusoidal Positional Encoding Frequencies & Extrapolation",
+      difficulty: "hard",
+      question: "Why do sinusoidal positional encodings use geometrically spaced wavelengths $\\omega_i = 10000^{-2i/d_{\\text{model}}}$ across embedding dimensions, and what property does this give them over a learned `nn.Embedding(max_len, d_model)` table?",
+      options: [
+        "Geometrically spaced frequencies guarantee that every pair of positional vectors is strictly orthogonal, which eliminates the need for residual skip connections.",
+        "Paired sine/cosine frequencies allow relative shifts $PE_{pos+k}$ to be expressed as linear rotations of $PE_{pos}$ and can be evaluated beyond training `max_len`.",
+        "Geometrically spaced frequencies make positional encodings trainable with zero extra parameters while forcing `softmax` attention weights to decay monotonically with distance."
+      ],
+      answerIndex: 1,
+      explanation: "By trigonometric addition identities, $(\\sin(\\omega(p+k)), \\cos(\\omega(p+k)))$ is a fixed linear 2D rotation of $(\\sin(\\omega p), \\cos(\\omega p))$ depending only on the offset $k$, making it easy for attention heads to attend by relative position across multiple scales. Furthermore, the analytic formula can generate encodings for sequence lengths unseen during training, whereas a learned lookup table cannot index past `max_len`. Option A is false (sinusoidal vectors are not mutually orthogonal), and Option C is false (sinusoidal PE is fixed, not trainable).",
+      sourceSection: "## 3. Dissecting Transformers"
+    },
+    {
+      id: "11-q29",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Role of the Position-Wise Feed-Forward Network (FFN)",
+      difficulty: "medium",
+      question: "Inside every Transformer block, why is Multi-Head Self-Attention always followed by a two-layer position-wise Feed-Forward Network (`Linear(D, 4D) -> GELU/ReLU -> Linear(4D, D)`) applied identically to each token?",
+      options: [
+        "Because Multi-Head Attention cannot process batches larger than `1`, so the FFN broadcasts attention outputs across the batch dimension before `LayerNorm`.",
+        "Because Multi-Head Attention mixes information only within each token independently, so the FFN is required to mix features across neighbouring sequence positions.",
+        "Because Multi-Head Attention only forms linear combinations of value vectors across tokens, whereas the FFN adds non-linear per-token feature transformations."
+      ],
+      answerIndex: 2,
+      explanation: "Self-attention routes and mixes information *across* token positions, but for fixed attention weights each output is just a linear weighted sum of projected value vectors. The position-wise FFN applies a shared non-linear MLP (`D -> 4D -> D`) independently to *each* token, providing deep non-linear channel mixing and representational capacity. Option A is false (MHA is fully batched), and Option B reverses the roles of MHA (cross-token) and FFN (per-token).",
+      sourceSection: "## 3. Dissecting Transformers"
+    },
+    {
+      id: "11-q30",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Key Padding Mask vs Causal Attention Mask",
+      difficulty: "medium",
+      question: "When batching variable-length text documents with `<pad>` tokens for a Transformer Encoder, how does a `key_padding_mask` differ in purpose and structure from a decoder's causal `attn_mask`?",
+      options: [
+        "`key_padding_mask` is per-sample `(B, L)` blocking attention to `<pad>` keys, whereas a causal mask is shared `(L, L)` blocking future positions $j > i$.",
+        "`key_padding_mask` is a fixed upper-triangular `(L, L)` matrix shared across the batch, whereas a causal mask zeroes out `<pad>` embeddings before `LayerNorm`.",
+        "`key_padding_mask` disables gradient updates to the `<pad>` row of `nn.Embedding`, whereas a causal mask removes residual connections on the decoder side."
+      ],
+      answerIndex: 0,
+      explanation: "Because each sentence in a mini-batch has its own unpadded length, `key_padding_mask` has shape `(B, L)` and sets attention logits to $-\\infty$ wherever a key position is `<pad>` so real tokens never waste probability mass on padding. A causal `attn_mask` is a shared `(L, L)` upper-triangular mask preventing position $i$ from attending to future positions $j > i$ regardless of padding. Option B swaps the two masks, and Option C misstates what both masks do.",
+      sourceSection: "## 1. What is a transformer?"
+    },
+    {
+      id: "11-q31",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Self-Attention Complexity & Path Length vs RNNs",
+      difficulty: "hard",
+      question: "Comparing a single self-attention layer against a recurrent layer over a sequence of length $L$ and hidden dimension $d$, what is the core computational and path-length trade-off?",
+      options: [
+        "Self-attention requires $O(L)$ sequential steps and $O(L d^2)$ compute with $O(L)$ path length, whereas an RNN runs in $O(1)$ parallel steps with $O(L^2 d)$ compute.",
+        "Self-attention connects any two tokens in $O(1)$ path length with parallel $O(L^2 d)$ compute, whereas an RNN needs $O(L)$ sequential steps and $O(L d^2)$ compute.",
+        "Self-attention achieves both $O(1)$ path length and $O(L)$ linear memory in sequence length $L$, strictly dominating RNNs on arbitrarily long sequences without trade-offs."
+      ],
+      answerIndex: 1,
+      explanation: "Self-attention computes all pairwise dot products $Q K^T$ in parallel ($O(1)$ sequential depth and $O(1)$ maximum path length between any two tokens), which enables fast GPU training and direct long-range dependencies, but costs $O(L^2 d)$ compute and $O(L^2)$ attention-matrix memory. An RNN costs $O(L d^2)$ compute and $O(1)$ state memory per step, but requires $O(L)$ sequential operations and an $O(L)$ signal path. Option A swaps RNNs and self-attention; Option C ignores self-attention's quadratic $O(L^2)$ scaling.",
+      sourceSection: "## 1. What is a transformer?"
+    },
+    {
+      id: "11-q32",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Dynamic Batch Padding via collate_fn vs Global Max Padding",
+      difficulty: "medium",
+      question: "A news-classification dataset has median article length `45` tokens, with one outlier article of `512` tokens. An engineer uses a custom `DataLoader` `collate_fn` calling `pad_sequence(..., batch_first=True)` per mini-batch instead of pre-padding every sample to `512`. Why does this speed up Transformer training dramatically while causing input tensor widths to change every step?",
+      options: [
+        "`pad_sequence` truncates every mini-batch to `45` tokens regardless of actual lengths, so all batches stay fixed at `(B, 45)` and skip long articles completely.",
+        "`pad_sequence` strips all `<pad>` tokens out of the tensor before returning a ragged 1D vector, which disables batched matrix multiplication inside self-attention.",
+        "`pad_sequence` pads each batch only to its own longest article $L_b \\ll 512$, slashing $O(L_b^2)$ self-attention work while letting $L_b$ vary across batches."
+      ],
+      answerIndex: 2,
+      explanation: "Padding every sample globally to `512` forces every mini-batch to compute $512 \\times 512$ attention matrices mostly over `<pad>` tokens. Dynamic batch padding via `collate_fn` pads each batch only to its local maximum $L_b$ (typically ~60–90 instead of 512), drastically reducing quadratic $O(L_b^2)$ self-attention compute and memory while naturally producing different `(B, L_b)` shapes per iteration. Options A and B misdescribe `pad_sequence`.",
+      sourceSection: "## 1. Explore a pre-trained word embedding"
+    },
+    {
+      id: "11-q33",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Why Temporal Self-Attention Overfits Multivariate Time Series",
+      difficulty: "hard",
+      question: "On a modest 7-channel hourly forecasting benchmark (`seq_len=96`, `pred_len=96`), a standard deep temporal Transformer (`96 x 96` attention across time steps) achieves near-zero training MSE yet worse test MSE than a simple linear baseline, whereas a shallow cross-channel Transformer (`7 x 7` attention with low-rank `Wq, Wk` + `RevIN`) beats both. What explains this result?",
+      options: [
+        "Temporal `96 x 96` attention over-parameterises noisy step-to-step fluctuations and shifts, whereas low-rank `7 x 7` cross-channel attention with `RevIN` regularises variance and distribution shift.",
+        "Standard temporal self-attention cannot output `96` future steps because `softmax` restricts its output values to $[0, 1]$, whereas cross-channel attention removes `softmax` entirely.",
+        "A linear baseline cannot process multivariate inputs with `7` channels, whereas `RevIN` converts the `7` channels into discrete token IDs required by `nn.Embedding`."
+      ],
+      answerIndex: 0,
+      explanation: "Small multivariate time-series datasets exhibit strong non-stationarity and limited training windows: a full temporal Transformer with $96 \\times 96$ attention easily memorises training noise and fails under mean/variance drift. Treating the `7` variates as tokens with a low-rank `(96 -> 16)` similarity bottleneck and wrapping the block in `RevIN` captures inter-channel structure with tiny parameter count (~21.7k) while normalising out instance-level shift. Options B and C are factually wrong.",
+      sourceSection: "## 3. Build and train a forecasting transformer"
+    },
+    {
+      id: "11-q34",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Pre-Trained GloVe Analogy Geometry & Domain OOV Collapse",
+      difficulty: "medium",
+      question: "A pre-trained 300-dim GloVe embedding table exhibits clean semantic analogies (`king - man + queen ≈ woman`) on general news text, yet when frozen (`freeze=True`) in a specialised biomedical classifier, test accuracy stalls despite low vocabulary overlap. What explains both observations?",
+      options: [
+        "GloVe vectors are trained with causal Transformer decoding, which works on English nouns but outputs `NaN` whenever technical terms contain digits or hyphens.",
+        "Co-occurrence training encodes general semantic directions as linear offsets, but freezing the table maps unseen biomedical terms onto one shared `<unk>` vector.",
+        "Freezing GloVe embeddings forces the downstream Transformer Encoder to disable multi-head attention on any sentence containing more than two uppercase characters."
+      ],
+      answerIndex: 1,
+      explanation: "Global co-occurrence objectives like GloVe arrange frequent general-domain words so shared relations correspond to consistent vector offsets (`king - man + queen ≈ woman`). However, when a frozen general-domain table is applied to a specialised domain (e.g., rare biomedical terms absent from the vocabulary), those domain-critical words all collide onto the same `<unk>` vector, erasing discriminative signal unless subword tokenisation or domain fine-tuning is used. Options A and C are false.",
+      sourceSection: "## 1. Explore a pre-trained word embedding"
+    },
+    {
+      id: "11-q35",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Vision Transformer (ViT) Patch Embedding & [CLS] Token Trace",
+      difficulty: "medium",
+      question: "Trace the shapes of `patches`, `tokens`, and `seq` in this Vision Transformer (ViT) input stem (default `padding=0, dilation=1` on `Conv2d`):\n```python\npatch_proj = nn.Conv2d(3, 768, kernel_size=16, stride=16)\ncls_token  = nn.Parameter(torch.zeros(1, 1, 768))\n\nx = torch.randn(16, 3, 224, 224)              # (B=16, C=3, H=224, W=224)\npatches = patch_proj(x)\ntokens  = patches.flatten(2).transpose(1, 2)\nseq     = torch.cat([cls_token.expand(16, -1, -1), tokens], dim=1)\n```",
+      options: [
+        "`patches`: `(16, 768, 14, 14)`, `tokens`: `(16, 196, 768)`, `seq`: `(16, 197, 768)`",
+        "`patches`: `(16, 768, 16, 16)`, `tokens`: `(16, 256, 768)`, `seq`: `(16, 257, 768)`",
+        "`patches`: `(16, 768, 14, 14)`, `tokens`: `(16, 768, 196)`, `seq`: `(16, 769, 196)`"
+      ],
+      answerIndex: 0,
+      explanation: "With `kernel_size=16, stride=16, padding=0`, `224 / 16 = 14`, so `patches` has shape `(16, 768, 14, 14)`. Calling `.flatten(2)` merges `14 * 14 = 196` into `(16, 768, 196)`, and `.transpose(1, 2)` yields `tokens` of shape `(16, 196, 768)`. Expanding `cls_token` to `(16, 1, 768)` and concatenating along `dim=1` gives `seq` of shape `(16, 197, 768)`. Option B confuses `224 / 16 = 14` with `16`; Option C forgets `.transpose(1, 2)`.",
+      sourceSection: "## 6. Extensions:"
+    },
+    {
+      id: "11-q36",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Dynamic Padded Batch Through Embedding & Transformer Encoder",
+      difficulty: "hard",
+      question: "A mini-batch contains `4` tokenised sentences of lengths `[12, 35, 19, 27]` padded with `pad_sequence(seqs, batch_first=True, padding_value=0)` into `ids`. Trace the exact shapes of `ids`, `emb`, `enc_out`, and `logits`:\n```python\nemb_layer = nn.Embedding(40000, 300)\nproj      = nn.Linear(300, 128)\nenc_layer = nn.TransformerEncoderLayer(d_model=128, nhead=4, batch_first=True)\nencoder   = nn.TransformerEncoder(enc_layer, num_layers=2)\nhead      = nn.Linear(128, 5)\n\nemb     = emb_layer(ids)\nenc_out = encoder(proj(emb))\nlogits  = head(enc_out.mean(dim=1))\n```",
+      options: [
+        "`ids`: `(35, 4)`, `emb`: `(35, 4, 300)`, `enc_out`: `(35, 4, 128)`, `logits`: `(35, 5)`",
+        "`ids`: `(4, 35)`, `emb`: `(4, 35, 300)`, `enc_out`: `(4, 35, 512)`, `logits`: `(4, 5)`",
+        "`ids`: `(4, 35)`, `emb`: `(4, 35, 300)`, `enc_out`: `(4, 35, 128)`, `logits`: `(4, 5)`"
+      ],
+      answerIndex: 2,
+      explanation: "`pad_sequence(..., batch_first=True)` pads all `4` sentences to the batch maximum length `35`, yielding `ids: (4, 35)`. `emb_layer(ids)` produces `(4, 35, 300)`, `proj` maps `300 -> 128` giving `(4, 35, 128)`, and `nn.TransformerEncoder` preserves `(B, L, d_model) = (4, 35, 128)` (the `nhead=4` heads split `128` into `4 x 32` internally and recombine back to `128`). Mean-pooling over `dim=1` gives `(4, 128)` and `head` outputs `(4, 5)`. Option A ignores `batch_first=True`; Option B wrongly multiplies `d_model` by `nhead=4` (`512`).",
+      sourceSection: "## 3. Build and train a compact transformer"
+    },
+    {
+      id: "11-q37",
+      type: "mcq",
+      category: "code",
+      archetype: "param_count",
+      topic: "ViT Patch Stem, [CLS], Learned Positional Embedding & Head Params",
+      difficulty: "hard",
+      question: "Compute the exact total trainable parameters across these Vision Transformer (ViT) stem and head components (`bias=True` on `Conv2d` and `Linear`, `elementwise_affine=True` on `LayerNorm`, `dilation=1`):\n```python\npatch_proj = nn.Conv2d(3, 192, kernel_size=16, stride=16, bias=True)\ncls_token  = nn.Parameter(torch.zeros(1, 1, 192))\npos_embed  = nn.Parameter(torch.zeros(1, 197, 192))\nnorm       = nn.LayerNorm(192, elementwise_affine=True)\nhead       = nn.Linear(192, 10, bias=True)\n```",
+      options: [
+        "`187,978`",
+        "`150,154`",
+        "`187,786`"
+      ],
+      answerIndex: 0,
+      explanation: "Per-component breakdown:\n- `patch_proj` (`Conv2d(3, 192, k=16, bias=True)`): $192 \\times 3 \\times 16 \\times 16 + 192 = 147{,}456 + 192 = 147{,}648$.\n- `cls_token`: $1 \\times 1 \\times 192 = 192$.\n- `pos_embed`: $1 \\times 197 \\times 192 = 37{,}824$.\n- `LayerNorm(192)`: $2 \\times 192 = 384$.\n- `head` (`Linear(192, 10, bias=True)`): $192 \\times 10 + 10 = 1{,}930$.\nTotal $= 147{,}648 + 192 + 37{,}824 + 384 + 1{,}930 = 187{,}978$. Option B omits `pos_embed` (`37,824`, mistaking a learned `nn.Parameter` for a non-trainable buffer); Option C omits `cls_token` (`192`) or the `192` conv biases.",
+      sourceSection: "## 6. Extensions:"
+    },
+    {
+      id: "11-q38",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Wrong Softmax Dimension (dim=-2) in Self-Attention",
+      difficulty: "medium",
+      question: "In a custom Multi-Head Attention forward pass, `scores = (Q @ K.transpose(-2, -1)) / math.sqrt(d_k)` has shape `(B, H, L, L)` where axis `-2` indexes queries and axis `-1` indexes keys. A student writes:\n```python\nattn = F.softmax(scores, dim=-2)\nout  = attn @ V   # V has shape (B, H, L, d_k)\n```\nWhat happens at runtime and why is this a bug?",
+      options: [
+        "It raises a `RuntimeError` during `attn @ V` because applying `softmax` on `dim=-2` transposes the last two axes of `scores` before matrix multiplication.",
+        "It runs silently without crashing, but normalises across queries (columns sum to 1) instead of keys (rows sum to 1), so `out` is not a convex combination of `V`.",
+        "It runs silently and produces identical results to `dim=-1` because `Q @ K.transpose(-2, -1)` is always a symmetric matrix in self-attention."
+      ],
+      answerIndex: 1,
+      explanation: "In `scores` of shape `(B, H, L_q, L_k)`, each row `scores[b, h, i, :]` holds query $i$'s similarity scores against all keys $j = 1 \\dots L_k$, so `softmax` must normalise across keys (`dim=-1`) for each row to sum to $1$. Using `dim=-2` runs without error because the shape stays `(B, H, L, L)`, but normalises columns instead of rows, breaking the weighted-average semantics of `attn @ V`. Option A is false (`softmax` preserves shape), and Option C is false (`Q` and `K` use separate projections `W_Q != W_K`, so `Q K^T` is not symmetric).",
+      sourceSection: "## 2. Implement a multi-headed attention layer"
+    },
+    {
+      id: "11-q39",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Filling Masked Attention Logits with 0.0 Instead of -inf",
+      difficulty: "hard",
+      question: "While implementing causal self-attention on `scores` of shape `(B, H, L, L)`, a student writes:\n```python\nfuture_mask = torch.triu(torch.ones(L, L, dtype=torch.bool), diagonal=1)\nscores = scores.masked_fill(future_mask, 0.0)\nattn   = F.softmax(scores, dim=-1)\n```\nWhat happens to future-token attention weights, and how must the bug be fixed?",
+      options: [
+        "`F.softmax` produces `NaN` on row `0` because all masked entries are `0.0`, causing division by zero; fix by filling with `1.0` instead of `0.0`.",
+        "Setting masked logits to `0.0` zeroes out future attention weights cleanly as long as `scores` was already scaled by `1 / sqrt(d_k)`; no fix is needed.",
+        "Since $e^0 = 1 > 0$, future tokens still receive positive attention weight and leak future labels; fix by filling with `float('-inf')` before `F.softmax`."
+      ],
+      answerIndex: 2,
+      explanation: "Because `softmax` exponentiates its inputs, a logit of `0.0` contributes $e^0 = 1$ to both the numerator and denominator—giving future positions substantial non-zero attention weight (even larger than past tokens with negative dot products!). Filling masked positions with `float('-inf')` (or a large negative number like `-1e9`) before `softmax` yields $e^{-\\infty} = 0$, strictly blocking future leakage. Option A is false ($e^0 = 1$, so the denominator is strictly positive), and Option B is false.",
+      sourceSection: "## 3. Dissecting Transformers"
+    },
+    {
+      id: "11-q40",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Autoregressive Decoding: Greedy vs Beam Search",
+      difficulty: "medium",
+      question: "During autoregressive sequence-to-sequence translation with a trained Transformer decoder, why does **beam search** (with beam width $k > 1$) often find higher-probability translations than greedy `argmax` decoding, and what practical trade-off does it introduce?",
+      options: [
+        "Beam search decodes all target tokens simultaneously in one parallel pass, reducing inference latency by a factor of $k$ at the cost of ignoring causal masking.",
+        "Beam search retains the top-$k$ partial hypotheses by cumulative log-probability at each step, avoiding locally optimal early traps at the cost of $k\\times$ decoder compute and a bias toward shorter sequences.",
+        "Beam search injects temperature-scaled Gaussian noise into decoder logits at each step, preventing repetition loops at the cost of non-deterministic translations."
+      ],
+      answerIndex: 1,
+      explanation: "Greedy `argmax` commits irrevocably to the highest-probability token at step $t$, which can lock the decoder into a low-probability continuation later. Beam search tracks the top-$k$ sequences by cumulative log-probability at every step, finding higher-joint-probability outputs while remaining deterministic—at the cost of $k\\times$ forward-pass work per step and a natural preference for shorter sequences (since each added token multiplies by a probability $\\le 1$, i.e. adds a negative log-prob, unless length normalisation is applied). Option A is false (beam search is still strictly autoregressive); Option C describes stochastic sampling, not beam search.",
+      sourceSection: "## 3. Dissecting Transformers"
+    },
+    {
+      id: "11-q41",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Interpreting Attention Visualisations",
+      difficulty: "hard",
+      question: "When inspecting a multi-layer Transformer using head-level and model-level attention visualisations (showing $\\text{softmax}(QK^T/\\sqrt{d_k})$ weights across heads and layers), why should high attention weight from token $i$ to token $j$ in a deep layer be interpreted cautiously rather than as direct proof that input word $j$ caused the prediction?",
+      options: [
+        "Because residual connections, value projections $V$, and multi-layer FFNs mix information across tokens, deep-layer token $j$ already encodes context from many positions rather than solely raw word $j$.",
+        "Because `LayerNorm` zeroes out the diagonal of $QK^T$ in upper layers, forcing deep attention heads to distribute all weight onto `<PAD>` and `<EOS>` delimiters.",
+        "Because multi-head attention weights are computed before positional encodings are added, making deep attention maps invariant to token identity and syntax."
+      ],
+      answerIndex: 0,
+      explanation: "In upper layers of a Transformer, the hidden representation at position $j$ has already been mixed with other positions by earlier self-attention, residual skips, and FFN sublayers; furthermore, attention weights scale the value vectors $V_j$ (which may have small norm or be cancelled by $W^O$). Therefore, raw attention maps reveal useful structural patterns (local syntax in early layers, broader semantic/coreference links in deeper layers) but are not a strict 1-to-1 causal attribution to raw input word $j$. Options B and C are factually incorrect.",
+      sourceSection: "## 4. Visualisation of transformers"
     }
   ]
 });

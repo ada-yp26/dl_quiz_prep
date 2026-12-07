@@ -448,6 +448,244 @@ window.QUIZ_BANK.push({
       answerIndex: 1,
       explanation: "`labels` lives on `'cuda'`, whereas `torch.zeros(batch_size, num_classes)` allocates `one_hot` on `'cpu'` by default, so `one_hot.scatter_(1, labels.unsqueeze(1), 1)` immediately raises a CPU/CUDA device mismatch `RuntimeError`. Passing `device=labels.device` directly to `torch.zeros` fixes it cleanly without an unnecessary CPU allocation and transfer. Option A is false (`scatter_` along `dim=1` requires a 2D index tensor matching `one_hot`'s rank), and Option C is false (`torch.zeros` defaults to `torch.float32`).",
       sourceSection: "## 5. Expanding our ConVAE with Class-Conditioning"
+    },
+    {
+      id: "07-q27",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Diagonal Covariance Assumption",
+      difficulty: "medium",
+      question: "A standard Variational Autoencoder encoder maps an input $x$ to two $d$-dimensional vectors $\\mu(x)$ and $\\log \\sigma^2(x)$ rather than a full $d \\times d$ covariance matrix $\\Sigma(x)$. What modelling assumption does this encode, and what is its main practical advantage?",
+      options: [
+        "It assumes latent coordinates share identical variance across all $d$ axes, allowing a single scalar `logvar` head to regularise every posterior dimension uniformly.",
+        "It assumes latent variables follow a non-parametric mixture over pixel intensities, removing the need for a Gaussian prior $p(z) = \\mathcal{N}(0, I)$ during KL computation.",
+        "It assumes latent dimensions are conditionally independent given $x$ (diagonal covariance), cutting head outputs from $O(d^2)$ to $O(d)$ with a simple per-dimension KL sum."
+      ],
+      answerIndex: 2,
+      explanation: "Parameterising $q_\\theta(z \\mid x) = \\mathcal{N}(\\mu(x), \\text{diag}(\\sigma^2(x)))$ assumes zero off-diagonal covariance (conditional independence across latent dimensions given $x$). This shrinks covariance outputs from $O(d^2)$ to $O(d)$ and lets the KL divergence against $\\mathcal{N}(0, I)$ decompose into an exact sum over individual dimensions $j$. Option A is false (each dimension has its own variance $\\sigma_j^2$), and Option B is false (the posterior and prior are both Gaussian).",
+      sourceSection: "## 2. Variational AutoEncoders"
+    },
+    {
+      id: "07-q28",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Autoencoders vs PCA & Interpretability",
+      difficulty: "medium",
+      question: "How does a multi-layer non-linear Autoencoder differ from Principal Component Analysis (PCA) for dimensionality reduction, and why are its bottleneck coordinates rarely directly human-interpretable attributes?",
+      options: [
+        "Non-linear activations let it compress curved data manifolds beyond PCA's linear subspace, while unsupervised reconstruction gives no constraint aligning axes to human semantics.",
+        "Non-linear activations force bottleneck vectors to remain strictly orthogonal like PCA, while `MSELoss` rotates latent axes randomly after every mini-batch update.",
+        "An Autoencoder requires class labels during encoding to outperform PCA's linear projection, so its bottleneck axes only become interpretable when trained with cross-entropy loss."
+      ],
+      answerIndex: 0,
+      explanation: "Because of non-linear activations (`ReLU`, `GELU`), an Autoencoder learns a curved low-dimensional manifold rather than PCA's flat linear orthogonal projection. However, minimising reconstruction error alone can achieve the same loss under arbitrary entangled latent parameterisations, so individual coordinates do not automatically correspond to semantic attributes like smile or stroke width. Option B is false (AE latent axes are not constrained to be orthogonal), and Option C is false (standard AEs are unsupervised).",
+      sourceSection: "## 1. AutoEncoders"
+    },
+    {
+      id: "07-q29",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "MSE vs BCE Reconstruction Likelihoods",
+      difficulty: "hard",
+      question: "A VAE whose decoder ends in `nn.Sigmoid()` is trained on grayscale images scaled to `[0, 1]`. How do `F.mse_loss(recon, x, reduction='sum')` and `F.binary_cross_entropy(recon, x, reduction='sum')` differ in their underlying probabilistic assumptions?",
+      options: [
+        "MSE models pixel intensities as categorical class logits over `256` discrete grey levels, whereas BCE models a continuous Gaussian noise residual around each pixel.",
+        "MSE corresponds to an isotropic Gaussian pixel likelihood with constant variance, whereas BCE treats each pixel as a Bernoulli probability and penalises confident errors near `0` or `1` more steeply.",
+        "MSE enforces a zero-mean unit-variance Gaussian prior on pixel outputs directly, whereas BCE replaces the latent KL divergence penalty with an information-theoretic entropy term."
+      ],
+      answerIndex: 1,
+      explanation: "Under maximum likelihood, minimising squared error $\\Vert x - \\hat{x} \\Vert^2$ corresponds to assuming $p_\\phi(x \\mid z) = \\mathcal{N}(\\hat{x}, \\sigma_x^2 I)$ with fixed variance, whereas binary cross-entropy corresponds to factorised Bernoulli pixel likelihoods $\\hat{x}_i \\in (0, 1)$ whose logarithmic penalty grows sharply for confident errors near `0` or `1`. Option A swaps the continuous/discrete interpretations, and Option C falsely claims BCE replaces the KL regulariser.",
+      sourceSection: "## 1. AutoEncoders & ## 2. Variational AutoEncoders"
+    },
+    {
+      id: "07-q30",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Additive Projection vs Channel Concatenation",
+      difficulty: "medium",
+      question: "To build a 10-class conditional convolutional VAE on `1 x 28 x 28` images, a developer projects one-hot labels via `nn.Linear(10, 784)`, reshapes to `(B, 1, 28, 28)`, and adds them to `x` before calling an existing unconditional encoder, rather than concatenating `10` constant label channels to `x`. What is the primary architectural benefit?",
+      options: [
+        "Additive projection eliminates all trainable conditioning parameters in the encoder, whereas channel concatenation introduces a dense projection matrix at every pooling stage.",
+        "Additive projection enforces class conditioning strictly inside the KL divergence term, whereas channel concatenation only modifies the decoder's `Sigmoid` output layer.",
+        "Additive projection keeps the encoder's input channel count at `1` so the base convolutional backbone is reused unchanged while learning class-specific spatial templates."
+      ],
+      answerIndex: 2,
+      explanation: "Adding a learned `(B, 1, 28, 28)` label projection preserves `input_channels = 1`, allowing the conditional encoder to inherit and reuse the unconditional convolutional backbone directly while learning the optimal spatial bias per class. Concatenating `10` channels requires changing the first `Conv2d` to accept `11` input channels. Option A is false (`Linear(10, 784)` adds `8,624` trainable parameters), and Option B misstates where conditioning acts.",
+      sourceSection: "## 5. Expanding our ConVAE with Class-Conditioning"
+    },
+    {
+      id: "07-q31",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Inference Roles of Encoder, Mean, and Sample",
+      difficulty: "hard",
+      question: "After training a VAE, why is the encoder discarded during pure unconditional image generation, whereas when visualising a validation set's 2D latent space, what differs between plotting $\\mu(x)$ versus plotting reparameterised samples $z = \\mu(x) + \\epsilon \\odot \\sigma(x)$?",
+      options: [
+        "KL aligns posteriors with $\\mathcal{N}(0, I)$, so decoding draws $z \\sim \\mathcal{N}(0, I)$ directly; $\\mu(x)$ shows posterior centres while $z$ adds each point's spread $\\sigma(x)$.",
+        "The encoder is discarded because `logvar_layer` is disabled under `model.eval()`; plotting $\\mu(x)$ displays raw pixel means while $z$ displays unregularised deterministic Autoencoder codes.",
+        "The encoder is discarded only when $\\beta > 1$ forces $\\sigma = 0$; plotting $\\mu(x)$ shows unit-norm vectors on a hypersphere while $z$ projects those vectors back onto the pixel grid."
+      ],
+      answerIndex: 0,
+      explanation: "Because KL regularisation encourages the encoded posteriors to fill $\\mathcal{N}(0, I)$, generating novel images only requires sampling $z \\sim \\mathcal{N}(0, I)$ and running the decoder—no input image or encoder is needed. When inspecting validation embeddings, $\\mu(x)$ gives the exact posterior mode/centre per sample, whereas $z$ reflects the stochastic spread $\\sigma(x)$ around each mean. Option B is false (`logvar_layer` still runs in `eval()`), and Option C is false ($\\beta \\gg 1$ drives $\\sigma \\to 1$, not `0`).",
+      sourceSection: "## 2. Variational AutoEncoders"
+    },
+    {
+      id: "07-q32",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Bottleneck Capacity & Underfitting Diagnosis",
+      difficulty: "medium",
+      question: "A deterministic MLP Autoencoder (`784 -> 128 -> 64 -> latent_size -> 64 -> 128 -> 784`) with `latent_size = 2` is trained for 15 epochs on MNIST. Both training and validation MSE plateau together at `0.0388`, and reconstructed digits appear somewhat blurry and lose fine stroke variations. What is the primary cause?",
+      options: [
+        "Severe overfitting to the training split: the `128`-unit hidden layers memorised training noise, so adding `Dropout(0.5)` is needed to sharpen validation reconstructions.",
+        "Information-bottleneck underfitting: compressing `784` pixels into only `2` scalar coordinates discards fine digit details, so increasing `latent_size` improves fidelity.",
+        "Posterior collapse from implicit Gaussian regularisation: the `2`-dimensional bottleneck converged to $\\mathcal{N}(0, I)$, forcing the decoder to output the global dataset average."
+      ],
+      answerIndex: 1,
+      explanation: "Matching training and validation losses (`0.0388` vs `0.0388`) rule out overfitting. Instead, forcing all 10 digit classes and their stylistic variations through a `2`-dimensional bottleneck severely limits representational capacity (underfitting); widening `latent_size` (e.g., to `16` or `32`) preserves finer structure. Option A misdiagnoses underfitting as overfitting, and Option C falsely attributes VAE posterior collapse to a deterministic Autoencoder.",
+      sourceSection: "## 1. AutoEncoders"
+    },
+    {
+      id: "07-q33",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Epoch Loss Logging Bug with Sum Reduction",
+      difficulty: "hard",
+      question: "A VAE training loop computes `loss = F.mse_loss(recon, x, reduction='sum') + kld_sum` (both summed across all `B = 128` samples in the batch), runs `loss.backward(); optimizer.step()`, and logs epoch loss with `train_loss += loss.item() * len(x)` followed by `train_loss / len(train_loader.dataset)`. What is the exact consequence?",
+      options: [
+        "Gradients are scaled up by `128x` relative to a mean-reduced loss, causing `Adam` updates to diverge unless the learning rate is divided by `len(train_loader.dataset)`.",
+        "Because `loss.item()` already averages over the batch, multiplying by `len(x)` produces the exact per-sample ELBO loss regardless of whether `reduction='sum'` or `'mean'` is used.",
+        "The learned weights are unaffected, but the logged epoch loss is inflated by roughly `B = 128x` because a batch-summed `loss.item()` was multiplied by `len(x)` a second time."
+      ],
+      answerIndex: 2,
+      explanation: "Multiplying `loss.item()` by `len(x)` is only correct when `loss` is a batch *mean* (`reduction='mean'`). When `loss` is already summed over the batch (`reduction='sum'`), multiplying by `len(x)` again inflates the reported epoch metric by a factor of `B` (e.g., `~4,500` instead of `~35` per image), yet `loss.backward()` uses `loss` directly so weight updates are unchanged. Option A confuses logging with backpropagation, and Option B misstates what `reduction='sum'` returns.",
+      sourceSection: "## 2. Variational AutoEncoders & ## 2. Training Helper Functions"
+    },
+    {
+      id: "07-q34",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Latent Space Traversal Across Classes",
+      difficulty: "hard",
+      question: "When linearly interpolating halfway ($\\alpha = 0.5$) between the latent codes $z_A$ (a digit `3`) and $z_B$ (a digit `8`) in a trained 2D VAE, the decoded midpoint looks like a clean, realistic digit `5` that does not exist in the training set. What does this reveal about the VAE's latent geometry?",
+      options: [
+        "The model organised digits onto a continuous manifold by visual stroke geometry rather than isolated silos, so a straight path between two classes can traverse a neighbouring class.",
+        "The decoder has suffered mode collapse onto class `5`, because any midpoint $0.5 z_A + 0.5 z_B$ in a well-trained VAE must decode strictly into a hybrid of classes `3` and `8`.",
+        "The KL divergence weight $\\beta$ is too small, creating an unmapped void between clusters `3` and `8` where the decoder defaults to an unrelated training image."
+      ],
+      answerIndex: 0,
+      explanation: "In a smooth, continuous latent space, classes are arranged according to visual similarity (e.g., curved strokes of `3`, `5`, and `8` lie near one another). Moving along a line segment from `3` to `8` can naturally pass through the region representing `5`, demonstrating meaningful manifold organisation and genuine novel generation. Option B falsely assumes midpoints cannot cross a third class, and Option C confuses coherent manifold traversal with unmapped voids.",
+      sourceSection: "## 1. AutoEncoders & ## 2. Variational AutoEncoders"
+    },
+    {
+      id: "07-q35",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Spatial Convolutional Latent Bottleneck",
+      difficulty: "medium",
+      question: "A convolutional VAE replaces its flattened linear latent heads with convolutional heads directly on the encoder's feature map `h` of shape `(16, 60, 4, 4)` (defaults `stride=1, dilation=1`):\n```python\nmu_layer = nn.Conv2d(60, 8, kernel_size=3, padding=1)\nlogvar_layer = nn.Conv2d(60, 8, kernel_size=3, padding=1)\nmu = mu_layer(h)\nlogvar = logvar_layer(h)\nz = mu + torch.randn_like(logvar) * torch.exp(0.5 * logvar)\n```\nWhat are the shape of `z` and the total number of latent variables per image?",
+      options: [
+        "`z`: `(16, 8, 2, 2)`, giving `32` latent variables per image",
+        "`z`: `(16, 8, 4, 4)`, giving `128` latent variables per image",
+        "`z`: `(16, 16, 4, 4)`, giving `256` latent variables per image"
+      ],
+      answerIndex: 1,
+      explanation: "`Conv2d(60, 8, kernel_size=3, padding=1, stride=1)` preserves the `4 x 4` spatial size ($4 + 2(1) - 3 + 1 = 4$) and maps channels `60 -> 8`, so both `mu` and `logvar` have shape `(16, 8, 4, 4)`. Element-wise reparameterisation preserves `(16, 8, 4, 4)` for `z`, yielding $8 \\times 4 \\times 4 = 128$ spatial latent variables per image. Option A forgets `padding=1` (shrinking `4 -> 2`), and Option C wrongly assumes `z` concatenates `mu` and `logvar` along channels.",
+      sourceSection: "## 3. Convolutional VAE"
+    },
+    {
+      id: "07-q36",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "ConvTranspose2d VAE Decoder Shape Trace",
+      difficulty: "hard",
+      question: "An alternative convolutional VAE decoder replaces `Upsample + Conv2d` with transposed convolutions starting from `z` reshaped to `(8, 60, 4, 4)` (defaults `output_padding=0, dilation=1`):\n```python\ndecoder = nn.Sequential(\n    nn.ConvTranspose2d(60, 40, kernel_size=4, stride=2, padding=1),\n    nn.BatchNorm2d(40), nn.GELU(),\n    nn.ConvTranspose2d(40, 20, kernel_size=4, stride=2, padding=1),\n    nn.BatchNorm2d(20), nn.GELU(),\n    nn.ConvTranspose2d(20, 1, kernel_size=4, stride=2, padding=1),\n    nn.Sigmoid()\n)\n```\nWhat is the exact output shape of `decoder(z)` immediately before any border cropping?",
+      options: [
+        "`(8, 1, 28, 28)`",
+        "`(8, 1, 34, 34)`",
+        "`(8, 1, 32, 32)`"
+      ],
+      answerIndex: 2,
+      explanation: "For `ConvTranspose2d`, $H_{\\text{out}} = (H_{\\text{in}} - 1) \\cdot s - 2p + k$. With `k=4, s=2, p=1`, $H_{\\text{out}} = 2H_{\\text{in}} - 2 - 2 + 4 = 2H_{\\text{in}}$, doubling spatial dimensions at each stage: `4 -> 8 -> 16 -> 32`. Channels map `60 -> 40 -> 20 -> 1`, giving `(8, 1, 32, 32)` before cropping `2:-2` to `28 x 28`. Option A assumes the output is already `28 x 28` without cropping, and Option B miscomputes `padding=1` as adding pixels instead of subtracting $2p$.",
+      sourceSection: "## 3. Convolutional VAE"
+    },
+    {
+      id: "07-q37",
+      type: "mcq",
+      category: "code",
+      archetype: "param_count",
+      topic: "Deterministic Autoencoder Decoder Parameters",
+      difficulty: "medium",
+      question: "How many total trainable parameters are in the MLP Autoencoder `Decoder` below (PyTorch default `bias=True` for all `nn.Linear` layers)?\n```python\ndecoder = nn.Sequential(\n    nn.Linear(2, 64), nn.ReLU(),\n    nn.Linear(64, 128), nn.ReLU(),\n    nn.Linear(128, 784), nn.Sigmoid()\n)\n```",
+      options: [
+        "`109,648`",
+        "`108,672`",
+        "`108,866`"
+      ],
+      answerIndex: 0,
+      explanation: "`ReLU` and `Sigmoid` have `0` trainable parameters:\n- `Linear(2, 64)`: $2 \\times 64 + 64 = 128 + 64 = 192$\n- `Linear(64, 128)`: $64 \\times 128 + 128 = 8,192 + 128 = 8,320$\n- `Linear(128, 784)`: $128 \\times 784 + 784 = 100,352 + 784 = 101,136$\nTotal $= 192 + 8,320 + 101,136 = 109,648$. Option B omits all `976` bias parameters (`108,672`), and Option C (`108,866`) is the mirrored encoder's count (`784 -> 128 -> 64 -> 2`, which has fewer bias terms because the final layer outputs `2` instead of `784`).",
+      sourceSection: "## 1. AutoEncoders"
+    },
+    {
+      id: "07-q38",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Missing Decoder Border Crop Bug",
+      difficulty: "medium",
+      question: "A convolutional VAE trained on `28 x 28` images pads inputs to `32 x 32` in the encoder (`padding=3`), downsamples `32 -> 4`, and upsamples `4 -> 32` in the decoder. Spot the bug in `decoder.forward` below:\n```python\ndef forward(self, z):\n    h = self.proj(z).view(-1, 60, 4, 4)\n    recon = self.upsample_blocks(h)  # shape: (B, 1, 32, 32)\n    return recon                     # <-- forgot border crop\n```\nWhat happens when `recon` and input `x` `(B, 1, 28, 28)` are passed to `F.mse_loss(recon, x, reduction='sum')`?",
+      options: [
+        "`F.mse_loss` automatically centre-crops `recon` to `(B, 1, 28, 28)`, so training runs normally but border pixels receive zero gradient.",
+        "`F.mse_loss` raises a shape-mismatch `RuntimeError` (`32x32` vs `28x28`); fix via `recon[:, :, 2:-2, 2:-2]`.",
+        "`F.mse_loss` broadcasts `x` across `recon` by zero-padding `x` to `32 x 32`, artificially inflating MSE by the black border region."
+      ],
+      answerIndex: 1,
+      explanation: "PyTorch's `F.mse_loss` requires identical (or broadcast-compatible) tensor shapes; `32` and `28` cannot broadcast, so it immediately throws a `RuntimeError`. Slicing `recon[:, :, 2:-2, 2:-2]` removes `2` pixels per edge to restore `(B, 1, 28, 28)`. Options A and C falsely claim `F.mse_loss` auto-crops or zero-pads mismatched images.",
+      sourceSection: "## 3. Convolutional VAE"
+    },
+    {
+      id: "07-q39",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Skipping Reparameterisation Sampling in Forward",
+      difficulty: "hard",
+      question: "Spot the bug in the `VAE.forward` method below (trained with `loss = F.mse_loss(recon, x, reduction='sum') + kld(mu, logvar)`):\n```python\ndef forward(self, x):\n    mu, logvar = self.encoder(x)\n    z = mu  # <-- bypassed self.sample(mu, logvar)\n    recon = self.decoder(z)\n    return recon, mu, logvar\n```\nWhat happens to `logvar` and the learned latent representation during training?",
+      options: [
+        "PyTorch raises a `RuntimeError` during `loss.backward()` because `logvar` was never passed through `self.decoder` and has no connection to the reconstruction graph.",
+        "`logvar` collapses to $-\\infty$ ($\\sigma \\to 0$) because the KL term minimises variance whenever stochastic noise $\\epsilon$ is removed from `z`.",
+        "`logvar` gets zero reconstruction gradient and is driven solely by KL to `0` ($\\sigma = 1$), while `mu` trains deterministically without noise injection, weakening local smoothness."
+      ],
+      answerIndex: 2,
+      explanation: "Because `logvar` still participates in `kld(mu, logvar)`, `loss.backward()` runs without error, driving `logvar -> 0` ($\\sigma \\to 1$, the exact minimum of $D_{KL}$ for variance). Meanwhile, `self.decoder` only ever sees deterministic `mu` points rather than noisy neighbourhoods $\\mu + \\epsilon\\sigma$, weakening local smoothness around encoded samples. Option A is false (`logvar` is connected via `kld`), and Option B is false (KL penalises $\\sigma \\to 0$ with $+\\infty$, not `0`).",
+      sourceSection: "## 2. Variational AutoEncoders"
+    },
+    {
+      id: "07-q40",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Gaussian KL Divergence Behaviour",
+      difficulty: "hard",
+      question: "For a single 1D VAE latent coordinate with $q(z \\mid x) = \\mathcal{N}(\\mu, \\sigma^2)$ and unit prior $p(z) = \\mathcal{N}(0, 1)$, the KL term is $D_{KL} = -\\frac{1}{2}(1 + \\log\\sigma^2 - \\mu^2 - \\sigma^2)$. What is $D_{KL}$ when $(\\mu = 2, \\sigma = 1)$, and what happens to $D_{KL}$ if the encoder tries to collapse $\\sigma \\to 0^+$ at $\\mu = 0$?",
+      options: [
+        "$D_{KL} = 2.0$ at $(\\mu = 2, \\sigma = 1)$, and $D_{KL} \\to +\\infty$ as $\\sigma \\to 0^+$ because $-\\frac{1}{2}\\log(\\sigma^2)$ diverges positively, preventing deterministic collapse.",
+        "$D_{KL} = 1.5$ at $(\\mu = 2, \\sigma = 1)$, and $D_{KL} \\to 0$ as $\\sigma \\to 0^+$ because zero variance concentrates all mass at the prior mean $\\mu = 0$.",
+        "$D_{KL} = 2.0$ at $(\\mu = 2, \\sigma = 1)$, and $D_{KL} \\to -\\frac{1}{2}$ as $\\sigma \\to 0^+$ because $\\sigma^2$ vanishes faster than $\\log(\\sigma^2)$."
+      ],
+      answerIndex: 0,
+      explanation: "Substituting $(\\mu = 2, \\sigma = 1)$ gives $-\\frac{1}{2}(1 + \\log 1 - 4 - 1) = -\\frac{1}{2}(-4) = 2.0$. When $\\mu = 0$ and $\\sigma \\to 0^+$, $\\log(\\sigma^2) \\to -\\infty$, so $-\\frac{1}{2}\\log(\\sigma^2) \\to +\\infty$: the KL penalty explodes if the encoder attempts to collapse to a zero-variance Dirac delta (deterministic autoencoder). Option B miscomputes both the arithmetic and the limit (KL is never minimised by $\\sigma = 0$ against $\\mathcal{N}(0,1)$); Option C ignores the logarithmic divergence and violates non-negativity ($D_{KL} \\ge 0$).",
+      sourceSection: "## 2. Variational AutoEncoders"
     }
   ]
 });

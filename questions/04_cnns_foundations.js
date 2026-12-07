@@ -448,6 +448,244 @@ window.QUIZ_BANK.push({
       answerIndex: 1,
       explanation: "First, `img` is 3D `(1, 28, 28)` rather than 4D `(1, 1, 28, 28)`, so `BatchNorm2d` in `model` rejects it (and even without BatchNorm, `logp` would lack the batch axis for `argmax(dim=1)` and `logp[0, pred]`). Second, dataset tensors default to `requires_grad=False`, so `torch.autograd.grad(..., x)` raises a `RuntimeError` unless we prepare `x = img.unsqueeze(0).clone().detach().requires_grad_(True)`. Option A is false (`model.eval()` does not disable autograd); Option C is false (`argmax` only computes an integer index without detaching `logp`, and `ToTensor()` returns `float32`).",
       sourceSection: "## Excercise — Feature Maps, Activation Maximisation & Saliency Maps"
+    },
+    {
+      id: "04-q27",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Sobel Edge Filters & Directional Response",
+      difficulty: "medium",
+      question: "A grayscale image is convolved (`bias=False`) with the $3 \\times 3$ Sobel filter `w = [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]`. What response does this filter produce over a uniform constant-intensity region, and what visual feature yields a large-magnitude output?",
+      options: [
+        "It outputs the local mean intensity over uniform regions and fires most strongly along horizontal edges where pixel brightness changes sharply from top to bottom.",
+        "It outputs `0` over any uniform region and fires most strongly along vertical edges where pixel brightness changes sharply from left to right.",
+        "It outputs `0` over uniform regions only when inputs are zero-centred, and fires equally strongly along horizontal, vertical, and diagonal edges of any orientation."
+      ],
+      answerIndex: 1,
+      explanation: "The filter weights sum to $-1 - 2 - 1 + 1 + 2 + 1 = 0$, so any constant patch $c$ produces $c \\cdot 0 = 0$ regardless of whether inputs are zero-centred. Because negative weights sit on the left column and positive weights on the right column, the filter computes a horizontal intensity difference—producing strong positive or negative responses along vertical edges (left-to-right brightness transitions). Option A describes a vertical difference filter (`[[-1,-2,-1],[0,0,0],[1,2,1]]`) and misstates the uniform response; Option C falsely claims zero-centring is required and ignores directional selectivity.",
+      sourceSection: "# How would you identify these images?"
+    },
+    {
+      id: "04-q28",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Hierarchical Representations & Channel-Spatial Trade-Off",
+      difficulty: "medium",
+      question: "In a multi-stage CNN classifier, why do feature maps typically decrease in spatial resolution `(H, W)` while increasing in channel depth `C` from early layers to deeper layers?",
+      options: [
+        "Early layers require fewer channels because `MaxPool2d` duplicates existing feature maps, whereas deeper layers increase channels only to keep total activation memory constant.",
+        "Early layers shrink channels to fit inside GPU cache, whereas deeper layers expand channels solely so the final `nn.Linear` layer has more trainable weights than the convolutions.",
+        "Early layers need fine spatial resolution to detect simple local edges, whereas deeper layers trade spatial precision for more channels encoding complex, compositional parts."
+      ],
+      answerIndex: 2,
+      explanation: "CNNs build hierarchical representations: early layers detect a small vocabulary of simple local patterns (edges, colour gradients) across fine spatial coordinates, while deeper layers combine them into a much richer vocabulary of abstract object parts and semantic motifs over larger receptive fields—requiring more channels `C` at coarser spatial resolution `(H, W)`. Option A is false (`MaxPool2d` preserves channel count); Option B misstates the architectural motivation.",
+      sourceSection: "## Excercise — Feature Maps, Activation Maximisation & Saliency Maps"
+    },
+    {
+      id: "04-q29",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "1x1 Convolutions as Cross-Channel Projections",
+      difficulty: "hard",
+      question: "What operation does `nn.Conv2d(in_channels=64, out_channels=16, kernel_size=1, stride=1, padding=0)` perform on an input feature map of shape `(B, 64, H, W)`?",
+      options: [
+        "It applies one shared `64 -> 16` linear projection at every pixel `(h, w)`, mixing channels without combining spatial neighbours.",
+        "It averages each channel across all `H * W` spatial locations independently before multiplying every channel by a single learned scalar scaling factor.",
+        "It selects the 16 highest-norm channels from the 64 input feature maps and drops the remaining 48 channels without performing any cross-channel linear combination."
+      ],
+      answerIndex: 0,
+      explanation: "With `kernel_size=1`, each of the 16 filters has shape `(64, 1, 1)` and takes a dot product across the 64 channels at a single spatial coordinate `(h, w)`—mathematically equivalent to applying an identical `nn.Linear(64, 16)` layer at every pixel while preserving `(H, W)`. Option B describes global average pooling + scaling; Option C describes hard channel pruning rather than a learned linear projection.",
+      sourceSection: "# Convolutions - extensions"
+    },
+    {
+      id: "04-q30",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Signed vs Absolute Saliency Map Gradients",
+      difficulty: "hard",
+      question: "For a trained digit classifier, you compute the signed input gradient `g = torch.autograd.grad(logp[0, pred], x)[0]` on a single image `x`. What distinguishes a large **positive** entry `g[0, 0, i, j] > 0` from a large **negative** entry `g[0, 0, i, j] < 0`?",
+      options: [
+        "Positive values indicate pixels where the first-layer `ReLU` was active, whereas negative values indicate dead `ReLU` pixels whose activations were clipped to zero.",
+        "Positive values indicate bright foreground pixels (`x > 0`), whereas negative values indicate dark background pixels (`x <= 0`) after dataset normalisation.",
+        "Positive values mean brightening pixel `(i, j)` raises `logp[0, pred]`, whereas negative values mean brightening it lowers `logp[0, pred]`."
+      ],
+      answerIndex: 2,
+      explanation: "By definition of a first-order partial derivative $\\frac{\\partial \\log p(\\hat{y} \\mid x)}{\\partial x_{ij}}$, a positive gradient means slightly brightening pixel `(i, j)` locally increases the predicted class log-probability, whereas a negative gradient means brightening that pixel decreases it (darkening it increases the score). Taking `|g|` shows overall sensitivity magnitude regardless of direction. Option A is false (a dead ReLU produces zero gradient, not negative); Option B confuses gradient sign with input intensity sign.",
+      sourceSection: "## Excercise — Feature Maps, Activation Maximisation & Saliency Maps"
+    },
+    {
+      id: "04-q31",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Redundancy of Conv2d Bias Before BatchNorm2d",
+      difficulty: "medium",
+      question: "Why do modern CNN blocks commonly set `bias=False` on an `nn.Conv2d` layer whenever it is immediately followed by `nn.BatchNorm2d`?",
+      options: [
+        "Because `BatchNorm2d` raises a `RuntimeError` if its input channel mean is non-zero, so any non-zero `Conv2d` bias destabilises the variance denominator.",
+        "Because `BatchNorm2d` subtracts each channel's batch mean, cancelling any constant `Conv2d` bias while its own learnable shift $\\beta$ plays the exact same role.",
+        "Because `Conv2d` biases are shared across all spatial positions and channels simultaneously, which prevents `BatchNorm2d` from learning independent per-channel scales $\\gamma$."
+      ],
+      answerIndex: 1,
+      explanation: "Adding a per-channel bias $b_c$ to feature map $z_c$ shifts both $z_c$ and its batch mean $\\mu_c$ by $+b_c$, so $(z_c + b_c) - (\\mu_c + b_c) = z_c - \\mu_c$ cancels $b_c$ completely. BatchNorm's learnable shift parameter $\\beta_c$ already provides the per-channel offset after normalisation, making the `Conv2d` bias redundant. Option A is false (`BatchNorm2d` handles arbitrary non-zero means); Option C is false (`Conv2d` biases are per output channel, not shared across channels).",
+      sourceSection: "# Excercise 1 to # Excercise 4"
+    },
+    {
+      id: "04-q32",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Confusion Matrix & Per-Class Bottleneck Analysis",
+      difficulty: "medium",
+      question: "A CNN trained on 10-class FashionMNIST reaches 88% overall test accuracy. Inspecting the confusion matrix shows >96% recall on `Trouser` and `Bag`, but only ~62% recall on `Shirt`, with most misclassified `Shirt` images predicted as `T-shirt/top`, `Pullover`, or `Coat`. What is the most appropriate conclusion?",
+      options: [
+        "Overall accuracy masks a fine-grained upper-body silhouette bottleneck; improving performance requires richer mid-level features or longer training rather than fixing class imbalance.",
+        "The training loop has a label-indexing bug swapping `Shirt` with `T-shirt/top`, because a healthy CNN would distribute its 12% error uniformly across all 10 classes.",
+        "The model is severely overfitting `Trouser` and `Bag`, so increasing `Dropout2d` to `p=0.8` will transfer capacity directly from those classes to `Shirt`."
+      ],
+      answerIndex: 0,
+      explanation: "FashionMNIST is balanced across all 10 classes, so low recall on `Shirt` reflects genuine visual similarity among upper-body garments (`Shirt`, `T-shirt/top`, `Pullover`, `Coat`) at coarse $28 \\times 28$ resolution. Confusion matrices reveal where errors concentrate so practitioners can increase depth/capacity or train longer to learn finer collar/sleeve cues. Option B falsely expects uniform error across classes; Option C misdiagnoses easy classes as overfitting and prescribes extreme dropout that causes underfitting.",
+      sourceSection: "# Excercise 1 to # Excercise 4"
+    },
+    {
+      id: "04-q33",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Excessive Dropout2d on Narrow Convolutional Layers",
+      difficulty: "hard",
+      question: "A compact CNN starts with `Conv2d(1, 6, kernel_size=5, padding=2) -> BatchNorm2d(6) -> ReLU -> Dropout2d(p)`. Increasing `p` from `0.1` to `0.7` causes both training accuracy and test accuracy to drop sharply from ~88% to ~68%. Why is `Dropout2d(0.7)` especially damaging in this early layer?",
+      options: [
+        "Because `Dropout2d(0.7)` remains active during `model.eval()`, permanently discarding 70% of the first-layer channels at test time and breaking the downstream classifier.",
+        "Because `Dropout2d(0.7)` zeroes 70% of the `BatchNorm2d` affine parameters $\\gamma$ and $\\beta$ during `optimizer.step()`, preventing the layer from updating its weights.",
+        "Because dropping 70% of only 6 channels frequently leaves 0–2 active channels per sample, starving deeper layers of basic edge features and causing severe underfitting."
+      ],
+      answerIndex: 2,
+      explanation: "With only 6 channels in the first layer, `Dropout2d(0.7)` zeroes an average of 4.2 entire feature maps per sample—and with probability $0.7^6 \\approx 11.8\\%$ zeroes *all 6 channels* at once! That severe information bottleneck prevents downstream layers from learning reliable representations, causing high bias (underfitting). Option A is false (`Dropout2d` is off in `eval()`); Option B confuses zeroing activations with zeroing parameters.",
+      sourceSection: "# Excercise 1 to # Excercise 4"
+    },
+    {
+      id: "04-q34",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Label-Preserving vs Label-Destroying Augmentations",
+      difficulty: "hard",
+      question: "A practitioner trains two CNNs—one on handwritten digits (MNIST) and one on clothing items (FashionMNIST)—and proposes adding `RandomHorizontalFlip(p=0.5)` and `RandomVerticalFlip(p=0.5)` to both training pipelines. Which outcome should you expect?",
+      options: [
+        "Both datasets benefit equally because CNNs are inherently rotation- and reflection-equivariant, so flipping simply doubles the effective dataset size without altering semantics.",
+        "Both transforms inject label-destroying distortions on MNIST (flipping asymmetric digits like `2`, `3`, `6`, `9`), while vertical flipping also creates unrealistic upside-down FashionMNIST garments.",
+        "MNIST benefits strongly because mirrored digits still match canonical test digits, whereas FashionMNIST degrades because `RandomHorizontalFlip` swaps left and right sleeves."
+      ],
+      answerIndex: 1,
+      explanation: "Data augmentation must preserve class semantics and remain consistent with the test distribution. Horizontally or vertically flipping handwritten digits produces mirrored characters that never appear in MNIST (and turns `6` into `9` under 180° flips), while vertically flipping garments creates upside-down boots/coats absent from the upright FashionMNIST test set (whereas *horizontal* flips are label-preserving for FashionMNIST). Option A falsely claims CNNs are reflection-equivariant and ignores semantic validity; Option C reverses the two datasets.",
+      sourceSection: "# Excercise 1 to # Excercise 4"
+    },
+    {
+      id: "04-q35",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Same Padding & Strided MaxPool2d Trace",
+      difficulty: "medium",
+      question: "Trace an input tensor `x` of shape `(8, 12, 24, 24)` through the sequential block below (defaults: `dilation=1`):\n```python\nblock = nn.Sequential(\n    nn.Conv2d(12, 24, kernel_size=3, stride=1, padding='same'),\n    nn.ReLU(),\n    nn.MaxPool2d(kernel_size=3, stride=2, padding=1),\n    nn.Conv2d(24, 32, kernel_size=3, stride=2, padding=0)\n)\ny = block(x)\n```\nWhat is the exact shape of `y`?",
+      options: [
+        "`(8, 32, 5, 5)`",
+        "`(8, 32, 6, 6)`",
+        "`(8, 32, 4, 4)`"
+      ],
+      answerIndex: 0,
+      explanation: "Trace each spatial layer step by step:\n1. `Conv2d(12, 24, k=3, s=1, padding='same')`: preserves spatial size $\\implies$ `(8, 24, 24, 24)`.\n2. `MaxPool2d(k=3, s=2, p=1)`: $H_2 = \\lfloor (24 + 2(1) - 3)/2 \\rfloor + 1 = \\lfloor 23/2 \\rfloor + 1 = 11 + 1 = 12 \\implies$ `(8, 24, 12, 12)`.\n3. `Conv2d(24, 32, k=3, s=2, p=0)`: $H_3 = \\lfloor (12 + 0 - 3)/2 \\rfloor + 1 = \\lfloor 9/2 \\rfloor + 1 = 4 + 1 = 5 \\implies$ `(8, 32, 5, 5)`.\nOption B rounds `9 / 2` up to `5` (`5 + 1 = 6`); Option C forgets the `+1` in the final convolution formula.",
+      sourceSection: "# Convolutions - extensions"
+    },
+    {
+      id: "04-q36",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Functional Conv2d & Partial Spatial Flatten Trace",
+      difficulty: "hard",
+      question: "Given an input batch `x` and weight tensor `w` below, what are the exact shapes of `h` and `out`?\n```python\nx = torch.randn(4, 3, 20, 20)\nw = torch.randn(10, 3, 5, 5)\nh = F.conv2d(x, w, stride=2, padding=1)\nout = h.flatten(start_dim=2)\n```",
+      options: [
+        "`h`: `(4, 10, 8, 8)`, `out`: `(4, 640)`",
+        "`h`: `(4, 10, 9, 9)`, `out`: `(4, 810)`",
+        "`h`: `(4, 10, 9, 9)`, `out`: `(4, 10, 81)`"
+      ],
+      answerIndex: 2,
+      explanation: "First, `w` has shape `(out_channels, in_channels, k_h, k_w) = (10, 3, 5, 5)`. With `stride=2, padding=1, dilation=1`:\n$$H_{\\text{out}} = \\left\\lfloor \\frac{20 + 2(1) - 5}{2} \\right\\rfloor + 1 = \\left\\lfloor \\frac{17}{2} \\right\\rfloor + 1 = 8 + 1 = 9$$\nSo `h` has shape `(4, 10, 9, 9)`. Calling `h.flatten(start_dim=2)` preserves axes `0` (batch) and `1` (channels) and flattens only axes `2` and `3` ($9 \\times 9 = 81$), yielding `out` of shape `(4, 10, 81)`. Option A miscomputes $H_{\\text{out}}$ as `8` and assumes `start_dim=1`; Option B assumes `start_dim=1` (`10 * 81 = 810`).",
+      sourceSection: "# How would you identify these images?"
+    },
+    {
+      id: "04-q37",
+      type: "mcq",
+      category: "code",
+      archetype: "param_count",
+      topic: "CNN with AvgPool2d & AdaptiveAvgPool2d Params",
+      difficulty: "medium",
+      question: "How many total **trainable** parameters does the CNN below contain?\n```python\nnet = nn.Sequential(\n    nn.Conv2d(3, 12, kernel_size=3, padding=1, bias=False),\n    nn.BatchNorm2d(12),\n    nn.ReLU(),\n    nn.AvgPool2d(kernel_size=2, stride=2),\n    nn.Conv2d(12, 24, kernel_size=5, padding=0, bias=True),\n    nn.BatchNorm2d(24),\n    nn.ReLU(),\n    nn.AdaptiveAvgPool2d((1, 1)),\n    nn.Flatten(start_dim=1),\n    nn.Linear(24, 5, bias=True)\n)\n```",
+      options: [
+        "`7,757`",
+        "`7,745`",
+        "`7,673`"
+      ],
+      answerIndex: 1,
+      explanation: "Sum trainable parameters across every layer (`ReLU`, `AvgPool2d`, `AdaptiveAvgPool2d`, and `Flatten` have 0):\n- `Conv2d(3, 12, k=3, bias=False)`: $12 \\times 3 \\times 3 \\times 3 = 324$.\n- `BatchNorm2d(12)`: $2 \\times 12 = 24$.\n- `Conv2d(12, 24, k=5, bias=True)`: $24 \\times (12 \\times 5 \\times 5 + 1) = 24 \\times 301 = 7,224$.\n- `BatchNorm2d(24)`: $2 \\times 24 = 48$.\n- `Linear(24, 5, bias=True)`: $5 \\times (24 + 1) = 125$.\nTotal $= 324 + 24 + 7,224 + 48 + 125 = 7,745$. Option A (`7,757`) forgets `bias=False` on the first conv ($+12$); Option C (`7,673`) omits both `BatchNorm2d` layers ($-72$).",
+      sourceSection: "# LeNet5"
+    },
+    {
+      id: "04-q38",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Omitted Padding & Flattened Linear Shape Mismatch",
+      difficulty: "medium",
+      question: "A student implements a LeNet-style CNN for `(64, 1, 28, 28)` MNIST batches, accidentally leaving default `padding=0` on `self.c1`:\n```python\nself.c1 = nn.Conv2d(1, 6, kernel_size=5, stride=1)      # padding=0\nself.s2 = nn.MaxPool2d(kernel_size=2, stride=2)\nself.c3 = nn.Conv2d(6, 16, kernel_size=5, stride=1)     # padding=0\nself.s4 = nn.MaxPool2d(kernel_size=2, stride=2)\nself.fc = nn.Linear(16 * 5 * 5, 10)\n# In forward(x):\nx = self.s4(F.relu(self.c3(self.s2(F.relu(self.c1(x))))))\nx = x.view(-1, 16 * 5 * 5)\nreturn self.fc(x)\n```\nWhat happens on the first forward pass with `x` of shape `(64, 1, 28, 28)`?",
+      options: [
+        "`self.c1` succeeds, `x.view(-1, 400)` zero-pads the missing border pixels automatically, and `self.fc` outputs `(64, 10)` with slightly degraded accuracy.",
+        "`self.s4` raises a `RuntimeError` because the feature map shrinks below `2 x 2` before the second `MaxPool2d(2, 2)` can execute.",
+        "`self.s4` outputs `(64, 16, 4, 4)` (`16,384` elements), which is not divisible by `400`, so `x.view(-1, 400)` raises a `RuntimeError`."
+      ],
+      answerIndex: 2,
+      explanation: "Without `padding=2` on `c1`, the spatial dimensions shrink as: `28 -> 24` (`c1`) `-> 12` (`s2`) `-> 8` (`c3`) `-> 4` (`s4`), giving `(64, 16, 4, 4)` with `256` features per image (`64 * 256 = 16,384` total elements). Because `16,384` is not divisible by `400`, `x.view(-1, 400)` immediately raises a `RuntimeError` (fix: either add `padding=2` to `c1` or change `fc` to `Linear(16 * 4 * 4, 10)`). Option A is false (`.view()` never pads); Option B is false (`8 x 8` is easily pooled to `4 x 4`).",
+      sourceSection: "# LeNet5"
+    },
+    {
+      id: "04-q39",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Sign Error in Activation Maximisation Objective",
+      difficulty: "hard",
+      question: "To visualise the pattern that maximally activates filter `fi` of a frozen pretrained CNN's pre-ReLU convolutional layer `model.middle_feature(x)`, a student writes:\n```python\nx = nn.Parameter(torch.randn(1, 1, 28, 28))\noptimizer = torch.optim.Adam([x], lr=1e-2)\nfor step in range(2000):\n    optimizer.zero_grad()\n    f = model.middle_feature(x)\n    loss = f[0, fi, 4, 4] + 0.015 * total_variation(x)\n    loss.backward()\n    optimizer.step()\n```\nWhat happens during optimisation?",
+      options: [
+        "Because `Adam` performs gradient descent, it *minimises* `f[0, fi, 4, 4]`, driving `x` toward patterns that strongly suppress filter `fi` instead of activating it.",
+        "PyTorch raises a `RuntimeError` during `loss.backward()` because `f[0, fi, 4, 4]` can become negative without a leading minus sign.",
+        "`Adam` automatically detects that `x` is a synthetic image parameter and switches to gradient ascent, so the visualisation still converges normally."
+      ],
+      answerIndex: 0,
+      explanation: "PyTorch optimisers always perform gradient *descent* (`maximize=False` by default). Omitting the negative sign on `f[0, fi, 4, 4]` causes `Adam` to minimise the target filter response—optimising `x` into an anti-pattern that drives `f[0, fi, 4, 4]` strongly negative (inhibiting the filter) rather than maximally activating it. Fix: negate the feature term (`-f[0, fi, 4, 4]`). Option B is false (autograd handles negative scalar losses freely); Option C is false (`Adam` never auto-switches to ascent).",
+      sourceSection: "## Excercise — Feature Maps, Activation Maximisation & Saliency Maps"
+    },
+    {
+      id: "04-q40",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Exact Receptive Field Calculation",
+      difficulty: "hard",
+      question: "Consider the sequential CNN backbone below (defaults: `dilation=1`, `stride=1` for `Conv2d`):\n```python\nnet = nn.Sequential(\n    nn.Conv2d(3, 16, kernel_size=3, padding=1),\n    nn.MaxPool2d(kernel_size=2, stride=2),\n    nn.Conv2d(16, 32, kernel_size=3, padding=1),\n    nn.Conv2d(32, 64, kernel_size=3, padding=1),\n)\n```\nUsing the recurrence $r_l = r_{l-1} + (k_l - 1) \\cdot j_{l-1}$ with effective stride $j_l = j_{l-1} \\cdot s_l$ (starting from $r_0 = 1, j_0 = 1$), what is the receptive field of a single output pixel after the final `Conv2d` layer?",
+      options: [
+        "$8 \\times 8$ input pixels",
+        "$10 \\times 10$ input pixels",
+        "$12 \\times 12$ input pixels"
+      ],
+      answerIndex: 2,
+      explanation: "Track $(r_l, j_l)$ layer by layer from $(r_0, j_0) = (1, 1)$: (1) `Conv2d(k=3, s=1)` gives $r_1 = 1 + (3-1)\\cdot 1 = 3$, $j_1 = 1$; (2) `MaxPool2d(k=2, s=2)` gives $r_2 = 3 + (2-1)\\cdot 1 = 4$, $j_2 = 1 \\cdot 2 = 2$; (3) second `Conv2d(k=3, s=1)` gives $r_3 = 4 + (3-1)\\cdot 2 = 8$, $j_3 = 2$; (4) third `Conv2d(k=3, s=1)` gives $r_4 = 8 + (3-1)\\cdot 2 = 12$, $j_4 = 2$. Thus the receptive field is $12 \\times 12$. Option A stops after the second `Conv2d` ($r_3 = 8$); Option B forgets that `MaxPool2d` increases $r$ from $3$ to $4$ (or forgets to scale by $j = 2$ on one conv).",
+      sourceSection: "## 5. CNN receptive field"
     }
   ]
 });

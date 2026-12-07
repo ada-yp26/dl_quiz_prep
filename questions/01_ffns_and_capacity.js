@@ -448,6 +448,244 @@ window.QUIZ_BANK.push({
       answerIndex: 0,
       explanation: "`epoch_loss_A` averages batch means equally: $(0.20 + 0.60) / 2 = 0.400$, giving the 36-sample tail batch 50% weight instead of 36%. `epoch_loss_B` weights each batch mean by its size before dividing by `100`: $(64 \\times 0.20 + 36 \\times 0.60) / 100 = (12.8 + 21.6) / 100 = 0.344$, recovering the exact dataset mean. Accumulating raw `loss` tensors without `.item()` keeps every mini-batch's computation graph alive in memory for the entire epoch, causing memory leaks / OOM crashes. Option B swaps the two values and understates the memory leak; Option C wrongly claims `epoch_loss_B` is biased and falsely claims missing `.item()` raises an immediate `RuntimeError`.",
       sourceSection: "## 5. A simple feed-forward network (FFN) with PyTorch"
+    },
+    {
+      id: "01-q27",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Dying ReLU Mechanism",
+      difficulty: "medium",
+      question: "Although `ReLU` avoids positive saturation, a `ReLU` hidden unit can suffer from the **dying ReLU** problem during gradient-based training. What causes a `ReLU` neuron to become permanently inactive?",
+      options: [
+        "Repeated large positive pre-activations push the neuron into a flat upper asymptote where its derivative decays exponentially toward zero across all training samples.",
+        "The discontinuity of `ReLU` at $z = 0$ causes PyTorch's automatic differentiation engine to assign `NaN` gradients whenever any input sample yields a zero pre-activation.",
+        "A large negative update shifts pre-activations below $0$ for every training sample, fixing the slope at $0$ and blocking all incoming weight and bias updates."
+      ],
+      answerIndex: 2,
+      explanation: "For $z < 0$, $\\text{ReLU}(z) = 0$ and its derivative is identically $0$. If a large gradient step (e.g., from a high learning rate) pushes a neuron's weights/bias such that $w^T x + b < 0$ for every sample in the dataset, its local gradient is always $0$, so no further gradient updates can ever revive it. Option A is false (`ReLU` has no upper asymptote—its slope stays $1$ for all $z > 0$), and Option B is false (frameworks define a subgradient of `0` at $z = 0$, never `NaN`).",
+      sourceSection: "## 1. Tensorflow exercises"
+    },
+    {
+      id: "01-q28",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Symmetry Breaking & Zero Initialisation",
+      difficulty: "hard",
+      question: "Suppose every weight and bias in a 3-hidden-layer `ReLU` or `Sigmoid` feed-forward network (width `128` per layer) is initialised to the exact same constant `0.0` before training with SGD. What happens during training?",
+      options: [
+        "Every neuron in a layer produces identical activations and receives identical gradients, collapsing the entire layer to a single effective unit.",
+        "PyTorch's autograd engine detects duplicate rows in each weight matrix and automatically injects Gaussian noise on the first `loss.backward()` call.",
+        "The first gradient step breaks symmetry automatically because mini-batch shuffling feeds different sample orders to each hidden neuron in the layer."
+      ],
+      answerIndex: 0,
+      explanation: "With identical (e.g., all-zero) weights, every hidden unit in a layer computes the exact same pre-activation, outputs the same activation, and receives the exact same backpropagated gradient—so all `128` units remain permanently identical (no symmetry breaking). Under `ReLU`, all-zero weights also produce zero activations and zero gradients immediately. Option B is false (autograd never injects noise automatically), and Option C is false (every neuron in a layer sees the exact same mini-batch).",
+      sourceSection: "## 1. Tensorflow exercises"
+    },
+    {
+      id: "01-q29",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Depth vs Width in Piecewise-Linear Networks",
+      difficulty: "medium",
+      question: "On a 2D intertwined Spiral classification problem, a 1-hidden-layer `ReLU` network with 8 neurons fails to separate the classes even after 3,500 epochs, whereas a 2-hidden-layer `ReLU` network with 8 neurons per layer achieves a clean fit. Why does adding depth help so much more than merely adding a few neurons to one layer?",
+      options: [
+        "Adding a second hidden layer converts piecewise-linear `ReLU` units into smooth polynomial curves capable of representing circular arcs directly.",
+        "Composing `ReLU` layers folds input space hierarchically, creating far more linear regions per parameter than a single shallow layer.",
+        "A single hidden layer can only partition 2D space with parallel hyperplanes, whereas a second hidden layer allows hyperplanes to intersect at arbitrary angles."
+      ],
+      answerIndex: 1,
+      explanation: "Each `ReLU` hidden layer folds the representation produced by the previous layer; stacking layers multiplies the number of distinct piecewise-linear regions exponentially with depth, enabling complex curved boundaries like spirals with modest width. Option A is false (any composition of `ReLU` and linear layers remains piecewise-linear, not polynomial), and Option C is false (a single hidden layer's hyperplanes can already have arbitrary orientations and intersect).",
+      sourceSection: "## 1. Tensorflow exercises"
+    },
+    {
+      id: "01-q30",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Lack of Spatial Invariance in Flattened FFNs",
+      difficulty: "hard",
+      question: "When an FFN classifies `28 x 28` grayscale digit images by flattening them into `784`-element vectors, why does shifting a test digit by just 3 pixels to the right often degrade accuracy sharply compared to centred digits?",
+      options: [
+        "Flattening a 2D image via `X.view(-1, 784)` discards pixel intensity ordering and rounds sub-pixel coordinates to binary values before the first linear layer.",
+        "Standardisation with dataset mean and standard deviation assumes every digit stroke passes through the central pixel `(14, 14)` during inference.",
+        "Each input weight is tied to one fixed pixel index, so shifting the digit activates different weights that lack shared spatial detectors."
+      ],
+      answerIndex: 2,
+      explanation: "A fully connected `Linear(784, H)` layer assigns an independent weight to every absolute pixel position `(r, c)`. Because weights are not shared across spatial coordinates, translating a digit by 3 pixels routes its strokes into completely different input weights than those trained on centred digits. Option A is false (`view` preserves exact floating-point intensities), and Option B is false (global scalar standardisation makes no positional assumption).",
+      sourceSection: "## 5. A simple feed-forward network (FFN) with PyTorch"
+    },
+    {
+      id: "01-q31",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Why ReLU Is Avoided on Classification Output Layers",
+      difficulty: "medium",
+      question: "Although `ReLU` is the default choice for hidden layers in feed-forward networks, why is it **avoided** on the final output layer of a 10-class classifier trained with `nn.CrossEntropyLoss()`?",
+      options: [
+        "`ReLU` clamps all negative logits to `0`, erasing relative differences among negative class scores and stalling gradients for suppressed classes.",
+        "`ReLU` outputs unbounded positive values, which causes `nn.CrossEntropyLoss()` to raise a `ValueError` whenever any logit exceeds `1.0`.",
+        "`ReLU` cannot be differentiated at the output of a network because `CrossEntropyLoss` requires strictly bounded activations in $(0, 1)$."
+      ],
+      answerIndex: 0,
+      explanation: "`nn.CrossEntropyLoss()` expects raw unbounded real-valued logits in $(-\\infty, +\\infty)$ so `LogSoftmax` can assign arbitrarily small probabilities to wrong classes via negative logits. Placing `ReLU` on the output truncates all negative logits to `0` (capping how strongly wrong classes can be suppressed and zeroing their gradients). Option B is false (`CrossEntropyLoss` accepts unbounded real logits), and Option C is false (bounded $(0, 1)$ outputs actually hurt `CrossEntropyLoss`).",
+      sourceSection: "## 1. Tensorflow exercises"
+    },
+    {
+      id: "01-q32",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Standardising Validation & Test Splits Correctly",
+      difficulty: "hard",
+      question: "A practitioner standardises `X_train` using its mean and standard deviation $(\\mu_{\\text{train}}, \\sigma_{\\text{train}})$, but standardises `X_val` and `X_test` using each split's *own* mean and standard deviation. Why is this a methodological error?",
+      options: [
+        "Using separate means and standard deviations changes the tensor dtype of `X_val` and `X_test` to `float64`, causing a precision mismatch with `float32` weights.",
+        "It leaks test distribution stats and shifts the input coordinate frame across splits—even breaking single-sample inference where $\\sigma$ is undefined.",
+        "Standardising `X_val` with its own statistics guarantees that validation accuracy will always be strictly lower than training accuracy on every epoch."
+      ],
+      answerIndex: 1,
+      explanation: "Validation and test inputs must be transformed using the exact $(\\mu_{\\text{train}}, \\sigma_{\\text{train}})$ fitted on the training set. Computing fresh stats on `X_test` leaks information about the test distribution and maps identical raw pixel values to different standardised numbers across splits (and fails completely at single-sample deployment). Option A is false (dtype is unaffected), and Option C is false (it does not deterministically lower accuracy).",
+      sourceSection: "## 5. A simple feed-forward network (FFN) with PyTorch"
+    },
+    {
+      id: "01-q33",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "GPU Reproducibility & cuDNN Benchmark Trade-off",
+      difficulty: "medium",
+      question: "To reproduce an FFN experiment identically across GPU runs, a helper sets `random.seed`, `np.random.seed`, `torch.manual_seed`, `torch.cuda.manual_seed_all`, and `torch.backends.cudnn.benchmark = False`. Why is `cudnn.benchmark = False` included, and what is its trade-off?",
+      options: [
+        "It prevents PyTorch from using GPU memory for mini-batches, guaranteeing deterministic CPU execution at the cost of disabling CUDA acceleration.",
+        "It freezes random weight initialisation across epochs so weights never diverge, at the cost of requiring a fixed `batch_size=1` during training.",
+        "It disables cuDNN's runtime kernel auto-tuner so algorithm choice stays consistent across runs, trading away some potential GPU speedup."
+      ],
+      answerIndex: 2,
+      explanation: "When `cudnn.benchmark = True`, cuDNN profiles multiple low-level GPU kernels at runtime and picks the fastest one for the current input shape, which can vary across runs and introduce slight floating-point non-determinism. Setting it to `False` improves run-to-run reproducibility at the expense of potentially slower kernel execution. Options A and B misstate what `cudnn.benchmark` controls.",
+      sourceSection: "## 2. simpleFFN exercise"
+    },
+    {
+      id: "01-q34",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Diagnosing Learning-Rate Extremes From Loss Curves",
+      difficulty: "hard",
+      question: "Two identical 3-hidden-layer `ReLU` FFNs are trained with SGD (`batch_size=64`) on the same standardised dataset using different learning rates:\n- **Run 1**: Training loss oscillates violently and explodes to `NaN` by epoch 3.\n- **Run 2**: Training loss decreases smoothly from `2.30` to `2.18` over 30 epochs with validation accuracy stuck near `25%`.\n\nWhat is the most likely diagnosis?",
+      options: [
+        "Run 1's learning rate is too large (overshooting valley walls into divergence), while Run 2's learning rate is too small (taking tiny steps).",
+        "Run 1 suffers from severe overfitting due to high capacity, while Run 2 suffers from exploding gradients caused by `ReLU` having unbounded slope.",
+        "Run 1 uses `batch_size=64` which is too large for SGD, while Run 2 has converged to the global minimum of the non-convex loss surface."
+      ],
+      answerIndex: 0,
+      explanation: "An overly large learning rate causes gradient steps to overshoot the minimum and bounce progressively higher up the loss walls until floating-point overflow (`NaN`). An overly small learning rate makes minuscule updates per step, leaving both training and validation loss near initialisation after 30 epochs. Option B misdiagnoses divergence as overfitting and slow progress as exploding gradients; Option C is false on both counts.",
+      sourceSection: "## 1. Tensorflow exercises"
+    },
+    {
+      id: "01-q35",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "LogSoftmax & .max(dim=1) Tuple Unpacking",
+      difficulty: "medium",
+      question: "In an MNIST classification loop, `logits` has shape `(64, 10)` (`torch.float32`). Trace:\n```python\nlogp = F.log_softmax(logits, dim=1)\nmax_out = logp.max(dim=1)\nvals, preds = max_out[0], max_out[1]\n```\nWhat are the exact shapes and dtypes of `vals` and `preds`?",
+      options: [
+        "`vals`: `(64, 1)` `float32`, `preds`: `(64, 1)` `int64`",
+        "`vals`: `(64,)` `float32`, `preds`: `(64,)` `int64`",
+        "`vals`: `(10,)` `float32`, `preds`: `(10,)` `int64`"
+      ],
+      answerIndex: 1,
+      explanation: "`F.log_softmax(logits, dim=1)` preserves shape `(64, 10)`. Calling `.max(dim=1)` (default `keepdim=False`) returns a named tuple `(values, indices)` reduced along axis `1`: `vals` holds the maximum log-probability per sample with shape `(64,)` (`float32`), and `preds` holds the argmax class index per sample with shape `(64,)` (`int64` / `torch.long`). Option A wrongly assumes `keepdim=True`; Option C reduces along `dim=0` instead of `dim=1`.",
+      sourceSection: "## 5. A simple feed-forward network (FFN) with PyTorch"
+    },
+    {
+      id: "01-q36",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Parallel Two-Branch FFN Concatenation",
+      difficulty: "hard",
+      question: "An input batch `x` has shape `(16, 2, 14, 14)` and passes through two parallel linear branches (`bias=True` default):\n```python\nx_flat = x.view(x.size(0), -1)\nb1 = torch.relu(nn.Linear(392, 64)(x_flat))\nb2 = torch.relu(nn.Linear(392, 32)(x_flat))\nmerged = torch.cat([b1, b2], dim=1)\nout = nn.Linear(96, 5)(merged)\n```\nWhat are the exact shapes of `x_flat`, `merged`, and `out`?",
+      options: [
+        "`x_flat`: `(16, 196)`, `merged`: `(32, 96)`, `out`: `(32, 5)`",
+        "`x_flat`: `(16, 392)`, `merged`: `(16, 64, 32)`, `out`: `(16, 5)`",
+        "`x_flat`: `(16, 392)`, `merged`: `(16, 96)`, `out`: `(16, 5)`"
+      ],
+      answerIndex: 2,
+      explanation: "`x.view(16, -1)` flattens `2 * 14 * 14 = 392`, yielding `x_flat` of shape `(16, 392)`. Branch outputs `b1` `(16, 64)` and `b2` `(16, 32)` concatenated along `dim=1` produce `merged` of shape `(16, 64 + 32) = (16, 96)`. Passing `merged` into `nn.Linear(96, 5)` yields `out` of shape `(16, 5)`. Option A forgets the factor of `2` in `2 * 14 * 14` and concatenates on `dim=0`; Option B confuses `torch.cat` with stacking/outer-product dimensions.",
+      sourceSection: "## 5. A simple feed-forward network (FFN) with PyTorch"
+    },
+    {
+      id: "01-q37",
+      type: "mcq",
+      category: "code",
+      archetype: "param_count",
+      topic: "4-Layer Mixed-Bias ReLU FFN Parameter Count",
+      difficulty: "medium",
+      question: "How many trainable parameters does the following feed-forward network contain (`nn.ReLU()` has `0` parameters)?\n```python\nnn.Sequential(\n    nn.Linear(64, 128, bias=True),\n    nn.ReLU(),\n    nn.Linear(128, 64, bias=False),\n    nn.ReLU(),\n    nn.Linear(64, 16, bias=True),\n    nn.ReLU(),\n    nn.Linear(16, 4, bias=True)\n)\n```",
+      options: [
+        "`17,620`",
+        "`17,684`",
+        "`17,472`"
+      ],
+      answerIndex: 0,
+      explanation: "Computing layer by layer:\n- `Linear(64, 128, bias=True)`: $64 \\times 128 + 128 = 8,192 + 128 = 8,320$\n- `Linear(128, 64, bias=False)`: $128 \\times 64 = 8,192$\n- `Linear(64, 16, bias=True)`: $64 \\times 16 + 16 = 1,024 + 16 = 1,040$\n- `Linear(16, 4, bias=True)`: $16 \\times 4 + 4 = 64 + 4 = 68$\nTotal = $8,320 + 8,192 + 1,040 + 68 = 17,620$. Option B (`17,684`) mistakenly adds `64` biases to the `bias=False` second layer; Option C (`17,472`) omits all biases (`8,192 + 8,192 + 1,024 + 64`).",
+      sourceSection: "## 5. A simple feed-forward network (FFN) with PyTorch"
+    },
+    {
+      id: "01-q38",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "CPU/GPU Device Mismatch on Targets",
+      difficulty: "medium",
+      question: "A model is moved to GPU via `model = model.to('cuda')`, and the training loop executes:\n```python\nfor X, y in train_loader:\n    X = X.to('cuda')\n    optimizer.zero_grad()\n    logits = model(X.view(-1, 784))\n    loss = criterion(logits, y)\n    loss.backward()\n    optimizer.step()\n```\nWhat happens when this loop runs?",
+      options: [
+        "PyTorch automatically copies `y` to `'cuda'` inside `criterion(logits, y)` with a slight slowdown, so training completes normally.",
+        "`criterion(logits, y)` raises a `RuntimeError` because `logits` is on `'cuda'` while `y` remained on `'cpu'`.",
+        "`criterion(logits, y)` succeeds on CPU by moving `logits` off GPU, but `loss.backward()` then fails to update GPU weights."
+      ],
+      answerIndex: 1,
+      explanation: "PyTorch never implicitly transfers tensors across devices during operations. Because `X` and `model` are on `'cuda'`, `logits` is a CUDA tensor, whereas `y` was never moved with `y = y.to('cuda')`. Calling `criterion(logits, y)` immediately raises `RuntimeError: Expected all tensors to be on the same device`. Options A and C falsely assume automatic device transfers.",
+      sourceSection: "## 5. A simple feed-forward network (FFN) with PyTorch"
+    },
+    {
+      id: "01-q39",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "In-Place Division on uint8 Image Tensors",
+      difficulty: "hard",
+      question: "Raw 8-bit grayscale images `raw_X` have dtype `torch.uint8` (`[0, 255]`). A student writes:\n```python\ndef apply_standardization(X):\n    X /= 255.0\n    X -= 0.1307\n    X /= 0.3081\n    return X\n\nX_train = apply_standardization(raw_X)\n```\nWhy does this fail, and what secondary hazard remains even if `raw_X.float()` is passed?",
+      options: [
+        "In-place `/=` silently truncates `uint8` values to `0` without raising an error, and passing `raw_X.float()` still mutates `raw_X` in-place because `.float()` returns a view.",
+        "In-place `/=` succeeds on `uint8` by promoting `raw_X` to `float32`, but `X -= 0.1307` fails because negative floats cannot be stored in unsigned tensors.",
+        "`X /= 255.0` raises a `RuntimeError` (`Float` cannot cast in-place into `Byte`), and in-place ops mutate any existing `float32` tensor if called twice."
+      ],
+      answerIndex: 2,
+      explanation: "In PyTorch, in-place division `X /= 255.0` on a `torch.uint8` (`Byte`) tensor cannot change the tensor's dtype in-place and immediately raises `RuntimeError: result type Float can't be cast to the desired output type Byte`. Even when `X` is already `float32`, mutating `X` in-place means calling `apply_standardization(X)` a second time silently double-standardises the data. Option A is false (PyTorch raises a `RuntimeError` rather than silently truncating, and `.float()` on `uint8` allocates a new copy), and Option B is false (`X /= 255.0` never promotes dtype in-place).",
+      sourceSection: "## 5. A simple feed-forward network (FFN) with PyTorch"
+    },
+    {
+      id: "01-q40",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Sigmoid Gradient Attenuation",
+      difficulty: "hard",
+      question: "A student argues that a 6-layer Sigmoid FFN will avoid vanishing gradients as long as every layer's pre-activations $z$ are carefully initialised near $0$ (well inside the unsaturated central region of $\\sigma(z) = \\frac{1}{1+e^{-z}}$). Given $\\sigma'(z) = \\sigma(z)(1 - \\sigma(z))$, why is this argument still flawed when weights have unit scale?",
+      options: [
+        "At $z = 0$, $\\sigma'(0) = 0.5$ causes gradients to oscillate in sign across layers, cancelling updates whenever the network depth is even.",
+        "The derivative peaks at $\\sigma'(0) = 0.25$, so chaining 6 layers multiplies backpropagated gradients by at most $0.25^6 \\approx 2.4 \\times 10^{-4}$ even without saturation.",
+        "Because $\\sigma(0) = 0.5$ is strictly positive, every hidden bias receives an identical constant gradient that forces all neurons to collapse onto the same hyperplane."
+      ],
+      answerIndex: 1,
+      explanation: "The Sigmoid derivative $\\sigma'(z) = \\sigma(z)(1 - \\sigma(z))$ attains its global maximum at $z = 0$, where $\\sigma(0) = 0.5$ and $\\sigma'(0) = 0.25$. Even if every neuron stays right at $z = 0$ (zero saturation), backpropagating through 6 layers multiplies the gradient by $0.25^6 \\approx 2.44 \\times 10^{-4}$ (assuming unit-scale weights), severely attenuating early-layer gradients. Option A miscomputes $\\sigma'(0)$ and invents sign oscillation ($\\sigma'(z) > 0$ everywhere); Option C confuses non-zero-centred activations (which cause zig-zagging weight updates) with weight symmetry collapse.",
+      sourceSection: "## 1. Tensorflow exercises"
     }
   ]
 });

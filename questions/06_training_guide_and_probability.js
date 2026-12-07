@@ -448,6 +448,244 @@ window.QUIZ_BANK.push({
       answerIndex: 1,
       explanation: "Multiplying 10,000 probabilities around `0.2` yields $0.2^{10000} \\approx 10^{-6990}$, far below the smallest positive `float32` value ($\\approx 1.4 \\times 10^{-45}$). Consequently, `torch.prod(probs)` underflows to exact `0.0`, making `-torch.log(0.0) = inf` and its derivative $-1/0$ produce `NaN` gradients. Using $\\log \\prod_i p_i = \\sum_i \\log p_i$ gives the exact stable form `nll = -torch.log(probs).sum()`. Option A confuses underflow with overflow and replaces a sum with a mean; Option C falsely claims `torch.prod` is non-differentiable and computes the mathematically wrong product of logs.",
       sourceSection: "## 3. Maximum Likelihood Estimation"
+    },
+    {
+      id: "06-q27",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "LayerNorm vs BatchNorm Normalisation Axes",
+      difficulty: "medium",
+      question: "How does `nn.LayerNorm` differ fundamentally from `nn.BatchNorm1d` in computing normalisation statistics, and why is `LayerNorm` preferred in sequence models and variable-batch regimes?",
+      options: [
+        "`LayerNorm` normalises across the batch dimension using frozen global constants without learnable parameters, whereas `BatchNorm1d` learns per-sample mean and variance buffers.",
+        "`LayerNorm` normalises across both batch and sequence axes jointly during training and switches to running EMA buffers at test time, whereas `BatchNorm1d` never uses running stats.",
+        "`LayerNorm` normalises across each sample's own feature dimension independently of other samples in the batch, avoiding batch-size dependence and train–eval statistics mismatch."
+      ],
+      answerIndex: 2,
+      explanation: "`BatchNorm1d` computes mean and variance across the batch dimension per feature (requiring running EMA statistics at inference and degrading at tiny batch sizes). By contrast, `LayerNorm` computes mean and variance across the feature dimension(s) of each individual example/token independently—so it behaves identically in `train()` and `eval()`, works cleanly with `batch_size=1`, and suits variable-length sequences. Options A and B swap the normalisation axes and running-statistics behaviour.",
+      sourceSection: "## 1. Overview of contents covered"
+    },
+    {
+      id: "06-q28",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Frequentist vs Bayesian Probability & Estimation",
+      difficulty: "medium",
+      question: "How do the **Frequentist** and **Bayesian** interpretations of probability differ philosophically, and how does this distinction map onto parameter estimation?",
+      options: [
+        "Frequentists view probability as long-run event frequency and treat $\\theta$ as a fixed unknown estimated via MLE, whereas Bayesians view it as degree of belief and place a prior $P(\\theta)$ over $\\theta$.",
+        "Frequentists treat $\\theta$ as a random variable with a Gaussian prior estimated via MAP, whereas Bayesians reject probability densities in favour of deterministic gradient descent.",
+        "Frequentists apply probability exclusively to discrete PMFs like Bernoulli outcomes, whereas Bayesians apply probability exclusively to continuous PDFs like Multivariate Normals."
+      ],
+      answerIndex: 0,
+      explanation: "Under the Frequentist view, probability represents the long-run proportion of outcomes in repeated trials, and model parameters $\\theta$ are fixed unknown constants estimated by maximising $P(X \\mid \\theta)$ (MLE). Under the Bayesian view, probability quantifies degree of belief, so parameters $\\theta$ carry a prior distribution $P(\\theta)$ updated by observed data into a posterior $P(\\theta \\mid X)$ (used in MAP or full Bayesian inference). Option B swaps the two paradigms; Option C invents a false discrete-vs-continuous split.",
+      sourceSection: "## 2. Probability basics"
+    },
+    {
+      id: "06-q29",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Multivariate Normal Covariance & Correlation",
+      difficulty: "hard",
+      question: "For a 2D Multivariate Normal distribution with covariance matrix $\\Sigma = \\begin{pmatrix} \\sigma_1^2 & \\rho \\sigma_1 \\sigma_2 \\\\ \\rho \\sigma_1 \\sigma_2 & \\sigma_2^2 \\end{pmatrix}$, how do the off-diagonal terms and correlation $\\rho$ govern the geometry of the density?",
+      options: [
+        "Setting $\\rho = 0$ forces $\\sigma_1 = \\sigma_2$ (strictly circular contours), whereas $\\rho = \\pm 1$ rotates the contours by 45° while keeping the density uniformly spread in 2D.",
+        "When $\\rho = 0$ the variables are uncorrelated (and independent, with axis-aligned elliptical contours), whereas $|\\rho| \\to 1$ tilts and collapses the contours toward a 1D line.",
+        "The correlation $\\rho$ shifts the mean vector $(\\mu_1, \\mu_2)$ along the diagonal, whereas only the diagonal entries $\\sigma_1^2, \\sigma_2^2$ determine whether the contours are tilted."
+      ],
+      answerIndex: 1,
+      explanation: "In a 2D Gaussian, $\\rho = \\frac{\\text{Cov}(X_1, X_2)}{\\sigma_1 \\sigma_2} \\in [-1, 1]$. When $\\rho = 0$, $\\Sigma$ is diagonal so $X_1$ and $X_2$ are uncorrelated (and for a joint Gaussian, independent) with axis-aligned ellipses (circular only if $\\sigma_1 = \\sigma_2$). As $|\\rho| \\to 1$, the density tilts and concentrates along a 1D linear relationship ($\\det(\\Sigma) \\to 0$ at $|\\rho| = 1$). Option A confuses axis-aligned with circular and misstates $|\\rho|=1$; Option C confuses covariance with mean.",
+      sourceSection: "## 2. Probability basics"
+    },
+    {
+      id: "06-q30",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Analytical KL Asymmetry Between Two Gaussians",
+      difficulty: "hard",
+      question: "For two zero-mean 1D Gaussians $p = \\mathcal{N}(0, \\sigma_1^2)$ and $q = \\mathcal{N}(0, \\sigma_2^2)$, the KL divergence is $D_{KL}(p \\Vert{} q) = -\\frac{1}{2} + \\frac{\\sigma_1^2}{2\\sigma_2^2} + \\log\\frac{\\sigma_2}{\\sigma_1}$. Compare $D_{KL}(p \\Vert{} q)$ when $q$ is **10× narrower** than $p$ ($\\sigma_1 = 10, \\sigma_2 = 1$) versus when $q$ is **10× wider** than $p$ ($\\sigma_1 = 1, \\sigma_2 = 10$).",
+      options: [
+        "Both cases give the exact same divergence because swapping $\\sigma_1$ and $\\sigma_2$ only flips the sign of $\\log(\\sigma_2 / \\sigma_1)$, which cancels against the variance ratio.",
+        "Making $q$ 10× wider incurs a much larger quadratic penalty (~50), whereas making $q$ 10× narrower incurs only a mild logarithmic penalty (~1.8).",
+        "Making $q$ 10× narrower incurs a massive quadratic penalty (~47.2) because $q$ assigns near-zero density to $p$'s tails, whereas making $q$ 10× wider incurs only a mild logarithmic penalty (~1.8)."
+      ],
+      answerIndex: 2,
+      explanation: "Plug both cases directly into the formula:\n- Narrow $q$ ($\\sigma_1 = 10, \\sigma_2 = 1$): $-0.5 + \\frac{100}{2} + \\ln(0.1) \\approx -0.5 + 50 - 2.30 = 47.20$ (severe quadratic blow-up because $q$ misses $p$'s support).\n- Wide $q$ ($\\sigma_1 = 1, \\sigma_2 = 10$): $-0.5 + \\frac{1}{200} + \\ln(10) \\approx -0.5 + 0.005 + 2.30 = 1.81$ (mild penalty).\nThis analytically illustrates why forward KL strongly prefers over-covering support over under-covering it. Option A falsely assumes symmetry; Option B swaps the two regimes.",
+      sourceSection: "## 4. Comparison of probability density functions"
+    },
+    {
+      id: "06-q31",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Task-Driven Network Output Tensor Shapes",
+      difficulty: "medium",
+      question: "A practitioner designs three models with batch size `B`: (1) a `K`-class image classifier, (2) a continuous RGB image denoiser (`C=3, H, W`), and (3) a next-token language model over sequences of length `L` and vocabulary size `V`. What are the expected output tensor shapes for models (1), (2), and (3)?",
+      options: [
+        "(1) `(B, K)`, (2) `(B, 3, H, W)`, (3) `(B, L, V)`",
+        "(1) `(B, 1)`, (2) `(B, H * W)`, (3) `(B, L, 1)`",
+        "(1) `(B, K)`, (2) `(B, L, 3, H, W)`, (3) `(B, V)`"
+      ],
+      answerIndex: 0,
+      explanation: "Output shapes are dictated by the task:\n- (1) `K`-class classification outputs a score/probability vector over `K` classes per sample: `(B, K)`.\n- (2) Continuous RGB image regression/generation outputs an image tensor matching the target data: `(B, 3, H, W)`.\n- (3) Sequential discrete text generation outputs a distribution over `V` vocabulary tokens at every sequence step `L`: `(B, L, V)`.\nOption B outputs single scalars instead of class/vocabulary distributions and flattens images; Option C adds a spurious sequence axis to static images and drops `L` from sequence generation.",
+      sourceSection: "## 2. A design and training guide"
+    },
+    {
+      id: "06-q32",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Fail-Fast Prototyping & Experiment Discipline",
+      difficulty: "medium",
+      question: "When starting a new deep learning project, why is it recommended to build a simple baseline trained for a modest number of epochs (5–100) and run narrow, single-variable experiments *before* launching automated hyperparameter sweeps or learning-rate schedules?",
+      options: [
+        "Because Adam cannot converge past 100 epochs without a cosine learning-rate schedule, and automated grid search is mathematically invalid unless the baseline has fewer than 3 layers.",
+        "Because fast, controlled iterations build intuition about which hyperparameters matter and isolate causal effects, preventing wasted compute tuning a flawed pipeline.",
+        "Because running automated hyperparameter search before training a baseline leaks test-set labels into the validation split and permanently biases early stopping."
+      ],
+      answerIndex: 1,
+      explanation: "Deep learning hyperparameter spaces are far too large to brute-force blindly. Starting with a simple baseline and short epoch counts lets you 'fail fast', verify the pipeline, and run hypothesis-driven single-variable experiments to learn which hyperparameters actually move performance—saving automated tuning, LR schedules, and long training runs for the final stage. Option A invents false restrictions on Adam and grid search; Option C confuses experiment discipline with test-set leakage.",
+      sourceSection: "## 2. A design and training guide"
+    },
+    {
+      id: "06-q33",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Violating the i.i.d. Assumption in Train–Test Splits",
+      difficulty: "hard",
+      question: "A team builds a medical image classifier from 10,000 MRI slices collected across 100 patients (100 consecutive slices per patient). They randomly shuffle all 10,000 slices into an 80/20 train/test split and report 99.2% test accuracy, yet accuracy drops to 74% on new hospital patients. What statistical assumption was violated?",
+      options: [
+        "The Gaussian noise assumption of MSE was violated because MRI pixel intensities are strictly positive, causing `CrossEntropyLoss` to overfit the background.",
+        "The equal-variance (homoscedasticity) assumption was violated because 20% of the patients had fewer slices than the remaining 80%.",
+        "The i.i.d. independence assumption between train and test splits was violated: adjacent slices from the same patient leaked across both sets, inflating test accuracy via patient memorisation."
+      ],
+      answerIndex: 2,
+      explanation: "Adjacent MRI slices from the same patient are nearly identical and strongly correlated, not independent. Randomly splitting at the *slice* level places neighbouring slices from the same patients in both train and test sets, letting the model memorise patient anatomy and achieve an artificially inflated 99.2% test score that collapses on unseen patients (74%). Splits must be grouped at the *patient* level to honour train–test independence. Options A and B misdiagnose the root cause.",
+      sourceSection: "## 2. Probability basics"
+    },
+    {
+      id: "06-q34",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Exploding Gradients & Overfitting Intervention Order",
+      difficulty: "hard",
+      question: "A practitioner observes two separate failures across two runs: in Run A, per-layer gradient norms spike from `1.2` to `1e6` and then `NaN` within 10 steps; in Run B, training loss approaches `0.01` while validation loss climbs steadily. Which pair of targeted interventions follows sound deep learning practice?",
+      options: [
+        "Run A: apply gradient clipping, lower the learning rate, or add normalisation; Run B: add regularisation (Dropout, norm layers, augmentation, weight decay) before reducing model capacity.",
+        "Run A: increase batch size to `4096` and remove all skip connections to dampen gradients; Run B: increase learning rate by 10× and add more hidden layers to escape the local minimum.",
+        "Run A: switch from `ReLU` to `Sigmoid` so saturated derivatives cap all gradients at `0.25`; Run B: disable `optimizer.zero_grad()` so accumulated gradients smooth out validation variance."
+      ],
+      answerIndex: 0,
+      explanation: "Run A exhibits **exploding gradients**—addressed by gradient clipping, lowering the learning rate, or adding normalisation layers. Run B exhibits **overfitting**—addressed first by adding regularisers (Dropout, BatchNorm/LayerNorm, data augmentation, weight decay) and only reducing network capacity if regularisation proves insufficient. Option B worsens Run B's overfitting and removes helpful skip connections; Option C trades exploding gradients for severe vanishing gradients and introduces a training bug.",
+      sourceSection: "## 2. A design and training guide"
+    },
+    {
+      id: "06-q35",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Sequence Cross-Entropy Reshaping & Per-Token Loss",
+      difficulty: "medium",
+      question: "A discrete language model outputs `logits` of shape `(16, 40, 5000)` (`(B, L, V)`) for integer token targets `y` of shape `(16, 40)`:\n```python\nlogits_flat = logits.reshape(-1, logits.size(-1))\ny_flat = y.reshape(-1)\nloss = nn.CrossEntropyLoss(reduction='none')(logits_flat, y_flat)\n```\nWhat are the exact shapes of `logits_flat`, `y_flat`, and `loss`?",
+      options: [
+        "`logits_flat`: `(16, 200000)`, `y_flat`: `(640,)`, `loss`: `()`",
+        "`logits_flat`: `(640, 5000)`, `y_flat`: `(640,)`, `loss`: `(640,)`",
+        "`logits_flat`: `(640, 5000)`, `y_flat`: `(640,)`, `loss`: `(16, 40)`"
+      ],
+      answerIndex: 1,
+      explanation: "`logits.size(-1)` is `5000`, so `logits.reshape(-1, 5000)` merges batch and sequence length ($16 \\times 40 = 640$) into `(640, 5000)`, and `y.reshape(-1)` gives `(640,)`. Because `reduction='none'` is specified, `CrossEntropyLoss` returns one unreduced scalar loss per token position matching `y_flat`'s shape: `(640,)`. Option A merges `L` into `V` and assumes `reduction='mean'`; Option C assumes `CrossEntropyLoss` un-flattens the output back to `(16, 40)`.",
+      sourceSection: "## 2. A design and training guide"
+    },
+    {
+      id: "06-q36",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Batched Multivariate Normal Quadratic Form Trace",
+      difficulty: "hard",
+      question: "To evaluate the Mahalanobis term $(x - \\mu)^T \\Sigma^{-1} (x - \\mu)$ for a batch of `50` vectors in `4` dimensions, a developer writes:\n```python\nX = torch.randn(50, 4)\nmu = torch.randn(4)\ninv_cov = torch.eye(4)\ndiff = X - mu\ntmp = diff @ inv_cov\nmaha_sq = (tmp * diff).sum(dim=1)\n```\nWhat are the exact shapes of `diff`, `tmp`, and `maha_sq`?",
+      options: [
+        "`diff`: `(50, 4)`, `tmp`: `(4, 4)`, `maha_sq`: `(4,)`",
+        "`diff`: `(50, 4)`, `tmp`: `(50, 4)`, `maha_sq`: `(50, 50)`",
+        "`diff`: `(50, 4)`, `tmp`: `(50, 4)`, `maha_sq`: `(50,)`"
+      ],
+      answerIndex: 2,
+      explanation: "Step-by-step:\n1. `diff = X - mu`: broadcasts `(4,)` across `50` rows $\\implies$ `(50, 4)`.\n2. `tmp = diff @ inv_cov`: `(50, 4) @ (4, 4)` $\\implies$ `(50, 4)`.\n3. `(tmp * diff).sum(dim=1)`: element-wise product preserves `(50, 4)`, and `.sum(dim=1)` (default `keepdim=False`) computes the per-sample dot product across the 4 features $\\implies$ `(50,)` (avoiding the wasted $50 \\times 50$ matrix of `tmp @ diff.T`).\nOption A miscomputes matmul shape and reduction axis; Option B confuses element-wise `*` + `sum(dim=1)` with matrix multiplication `tmp @ diff.T`.",
+      sourceSection: "## 2. Probability basics"
+    },
+    {
+      id: "06-q37",
+      type: "mcq",
+      category: "code",
+      archetype: "param_count",
+      topic: "MLP with LayerNorm, Dropout & Mixed Bias Params",
+      difficulty: "medium",
+      question: "How many total **trainable** parameters does the regularised MLP below contain?\n```python\nnet = nn.Sequential(\n    nn.Linear(32, 64, bias=True),\n    nn.LayerNorm(64),\n    nn.ReLU(),\n    nn.Dropout(0.2),\n    nn.Linear(64, 64, bias=False),\n    nn.LayerNorm(64),\n    nn.ReLU(),\n    nn.Linear(64, 8, bias=True)\n)\n```",
+      options: [
+        "`6,984`",
+        "`7,048`",
+        "`6,728`"
+      ],
+      answerIndex: 0,
+      explanation: "Sum trainable parameters across every layer (`ReLU` and `Dropout` have 0; `LayerNorm(D)` has $2D$ learnable affine params $\\gamma, \\beta$):\n- `Linear(32, 64, bias=True)`: $64 \\times (32 + 1) = 2,112$.\n- First `LayerNorm(64)`: $2 \\times 64 = 128$.\n- `Linear(64, 64, bias=False)`: $64 \\times 64 = 4,096$.\n- Second `LayerNorm(64)`: $2 \\times 64 = 128$.\n- `Linear(64, 8, bias=True)`: $8 \\times (64 + 1) = 520$.\nTotal $= 2,112 + 128 + 4,096 + 128 + 520 = 6,984$. Option B (`7,048`) forgets `bias=False` on the middle `Linear` layer ($+64$); Option C (`6,728`) omits both `LayerNorm(64)` layers ($-256$).",
+      sourceSection: "## 1. Overview of contents covered"
+    },
+    {
+      id: "06-q38",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Missing model.train() Reset After Validation Loop",
+      difficulty: "medium",
+      question: "Inspect the multi-epoch training and validation loop below for a network containing `BatchNorm1d` and `Dropout(0.5)`:\n```python\nmodel.train()\nfor epoch in range(20):\n    for X, y in train_loader:\n        optimizer.zero_grad()\n        loss = criterion(model(X), y)\n        loss.backward()\n        optimizer.step()\n    model.eval()\n    with torch.no_grad():\n        val_loss = sum(criterion(model(Xv), yv).item() for Xv, yv in val_loader)\n```\nWhat silent bug occurs starting from **epoch 1** onward?",
+      options: [
+        "Calling `with torch.no_grad():` in epoch 0 permanently disables autograd globally, so `loss.backward()` crashes with a `RuntimeError` on the first batch of epoch 1.",
+        "`model.train()` is outside the epoch loop, so from epoch 1 onward training runs in `eval()` mode—disabling `Dropout` and freezing `BatchNorm` running statistics.",
+        "Calling `model.eval()` at the end of epoch 0 clears `optimizer` momentum buffers, forcing Adam to restart from step 0 at the beginning of every subsequent epoch."
+      ],
+      answerIndex: 1,
+      explanation: "Because `model.train()` was called only once *before* the `for epoch` loop, switching to `model.eval()` during validation at the end of epoch 0 leaves the model permanently in evaluation mode for epochs 1–19. Training still updates weights, but `Dropout` is silently disabled and `BatchNorm` uses frozen epoch-0 running averages instead of mini-batch statistics. Fix: call `model.train()` at the start of every epoch. Option A is false (`with torch.no_grad():` automatically restores autograd on exit); Option C is false (`model.eval()` never touches the optimiser).",
+      sourceSection: "## 2. A design and training guide"
+    },
+    {
+      id: "06-q39",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "Raw Probabilities Passed to nn.KLDivLoss",
+      difficulty: "hard",
+      question: "A student wants to minimise the forward KL divergence $D_{KL}(p_{\\text{target}} \\Vert{} p_{\\text{model}})$ between target probabilities `p_target` and model predictions using PyTorch's `nn.KLDivLoss`:\n```python\ncriterion = nn.KLDivLoss(reduction='batchmean')\np_model = torch.softmax(logits, dim=1)\nloss = criterion(p_model, p_target)\n```\nWhat is wrong with this code?",
+      options: [
+        "`nn.KLDivLoss` requires `p_target` to be integer class indices rather than probabilities, so line 3 raises a `RuntimeError` expecting `LongTensor` targets.",
+        "Passing `reduction='batchmean'` averages over both batch and class dimensions, shrinking the gradient by `1 / num_classes` relative to true KL divergence.",
+        "`nn.KLDivLoss` expects its first argument to be **log-probabilities** (`F.log_softmax`); passing raw `softmax` probabilities yields a wrong (even negative) loss."
+      ],
+      answerIndex: 2,
+      explanation: "For numerical stability, PyTorch's `nn.KLDivLoss` computes $\\sum p_{\\text{target}} (\\log p_{\\text{target}} - \\text{input})$, assuming `input` is already in log-space (`F.log_softmax(logits, dim=1)`). Passing raw probabilities `p_model` $\\in (0, 1)$ computes $\\sum p_{\\text{target}}(\\log p_{\\text{target}} - p_{\\text{model}})$, which violates Gibbs' inequality (often going negative!) and fails to minimise true KL divergence. Option A is false (`KLDivLoss` takes probability distributions, unlike `CrossEntropyLoss`); Option B is false (`reduction='batchmean'` is the mathematically correct KL reduction—it sums over classes and divides only by batch size).",
+      sourceSection: "## 4. Comparison of probability density functions"
+    },
+    {
+      id: "06-q40",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Continuous Uniform Distribution",
+      difficulty: "medium",
+      question: "A continuous random variable $X$ follows a Uniform distribution on $[-3, 3]$, with mean $\\mu = \\frac{a+b}{2}$ and variance $\\text{Var}(X) = \\frac{(b-a)^2}{12}$. How do its density, mean, and variance compare to a standard normal distribution $\\mathcal{N}(0, 1)$?",
+      options: [
+        "$X$ has mean $0$, variance $1$, and constant PDF $f(x) = \\frac{1}{3}$ on $[-3, 3]$, matching the spread of $\\mathcal{N}(0, 1)$ without unbounded tails.",
+        "$X$ has mean $0$, variance $3$, and constant PDF $f(x) = \\frac{1}{6}$ on $[-3, 3]$, making its variance $3\\times$ larger than $\\mathcal{N}(0, 1)$ despite compact support.",
+        "$X$ has mean $0$, variance $9$, and constant PDF $f(x) = \\frac{1}{6}$ on $[-3, 3]$, because uniform spread equals the square of its half-width."
+      ],
+      answerIndex: 1,
+      explanation: "For $X \\sim \\mathcal{U}(-3, 3)$, the interval width is $b - a = 6$, so the constant PDF integrating to $1$ is $f(x) = \\frac{1}{6}$ on $[-3, 3]$ (and $0$ outside), the mean is $\\frac{-3 + 3}{2} = 0$, and the variance is $\\frac{6^2}{12} = \\frac{36}{12} = 3$ (standard deviation $\\sqrt{3} \\approx 1.73$, which is $3\\times$ the variance of $\\mathcal{N}(0, 1)$). Option A confuses half-width with full width for the PDF and miscomputes variance; Option C computes $(b-a)^2/4 = 9$ instead of $(b-a)^2/12 = 3$.",
+      sourceSection: "## 2. A more formal recap of probability"
     }
   ]
 });

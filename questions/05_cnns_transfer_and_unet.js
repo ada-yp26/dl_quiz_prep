@@ -448,6 +448,227 @@ window.QUIZ_BANK.push({
       answerIndex: 2,
       explanation: "`CrossEntropyLoss(reduction='mean')` already averages loss over the current batch. Summing 8 batch means and dividing by `len(train_loader.dataset)` (`244`) divides by the batch size a second time, underestimating `epoch_loss` by `244 / 8 = 30.5×`. Simply dividing by `len(train_loader)` (`8`) is still biased because it weights the final 20-sample batch equally with the seven 32-sample batches. The exact fix is `train_loss += loss.item() * X.size(0)` followed by `train_loss / len(train_loader.dataset)`. Option A reverses the scaling error and misses the uneven-batch bias; Option B misattributes the bug to `loss.item()` (and accumulating `loss` tensors leaks the autograd graph).",
       sourceSection: "## 2. Transfer learning from ImageNet to Bees and Ants"
+    },
+    {
+      id: "05-q27",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "AdaptiveAvgPool2d & Resolution Independence",
+      difficulty: "medium",
+      question: "Pretrained `ResNet-18` and `AlexNet` models are trained on `224 x 224` images, yet both run forward passes on `300 x 300` RGB images without throwing a shape mismatch at their `nn.Linear` classifier heads. What layer enables this resolution flexibility?",
+      options: [
+        "`nn.AdaptiveAvgPool2d` adapts pooling windows/strides to output a fixed spatial grid (`(1, 1)` or `(6, 6)`) regardless of input size.",
+        "`nn.Conv2d` automatically interpolates its kernel weights to match the input height and width so the final feature map always has shape `7 x 7` before flattening.",
+        "`nn.Linear` inspects the flattened feature length on the first forward pass and lazily slices or zero-pads its weight matrix to match the incoming vector dimension."
+      ],
+      answerIndex: 0,
+      explanation: "Convolutional layers are inherently resolution-agnostic, but a fixed `nn.Linear` head requires an exact flattened input size. Placing `AdaptiveAvgPool2d((1, 1))` (ResNet-18) or `AdaptiveAvgPool2d((6, 6))` (AlexNet) right before flattening guarantees a fixed output shape (`512 x 1 x 1` or `256 x 6 x 6`) for any sufficiently large input image size. Options B and C describe behaviour that `nn.Conv2d` and `nn.Linear` do not have.",
+      sourceSection: "## 2. Important CNN architectures"
+    },
+    {
+      id: "05-q28",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Transposed Convolution as Stride-1 Standard Convolution",
+      difficulty: "hard",
+      question: "A 2D transposed convolution with kernel size `k`, stride `s`, and padding `p` can be computed manually as an equivalent **stride-1** standard convolution. Which exact preprocessing steps transform the input and kernel before applying that stride-1 convolution?",
+      options: [
+        "Insert `s` zeros between adjacent input pixels, pad the outer border with `p` zeros, and keep the kernel unflipped in its original orientation.",
+        "Repeat each input pixel `s` times via nearest-neighbour upsampling, pad the outer border with `k - 1` zeros, and transpose only the channel dimensions of the kernel.",
+        "Insert `s - 1` zeros between adjacent input pixels, pad the outer border with `k - p - 1` zeros, and flip the kernel 180° along both spatial axes."
+      ],
+      answerIndex: 2,
+      explanation: "To reproduce `conv_transpose2d(x, w, stride=s, padding=p)` via a stride-1 standard convolution (cross-correlation): (1) insert $z = s - 1$ zeros between every pair of adjacent input elements, (2) pad the outer border by $p' = k - p - 1$ zeros, and (3) flip the spatial kernel 180° along both height and width axes. This yields output size $(H_{\\text{in}} - 1)s - 2p + k$. Option A gets both zero-insertion count and border padding wrong and omits the kernel flip; Option B replaces zero-insertion with nearest-neighbour duplication.",
+      sourceSection: "## Transposed convolutions"
+    },
+    {
+      id: "05-q29",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Auxiliary Classifiers in Inception v3",
+      difficulty: "medium",
+      question: "Why does `Inception v3` attach an auxiliary classification head (`AuxLogits`) to an intermediate convolutional stage during training, and how is it handled at inference time?",
+      options: [
+        "It reconstructs a downsampled copy of the input image to enforce autoencoder regularisation during training, and its MSE error is used to filter out low-confidence test images.",
+        "It injects direct supervisory gradient signal into mid-level layers to combat vanishing gradients and regularise training, and is discarded during inference.",
+        "It predicts the optimal `stride` and `dilation` settings for the remaining Inception blocks during training, and stays active at inference to average logits with the main head."
+      ],
+      answerIndex: 1,
+      explanation: "In very deep networks without residual connections like Inception v3, gradients from the final loss can weaken before reaching middle layers. Adding an auxiliary classifier (`AuxLogits`) mid-network provides direct supervision and regularisation to intermediate features during training; at inference time, `AuxLogits` is discarded and only the final head produces predictions. Options A and C misstate both its objective and inference-time role.",
+      sourceSection: "## 2. Important CNN architectures"
+    },
+    {
+      id: "05-q30",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Receptive Field Scaling with Stride & Depth",
+      difficulty: "hard",
+      question: "How does inserting a `stride=2` downsampling layer (strided `Conv2d` or `MaxPool2d`) early in a CNN affect the **effective receptive field** of subsequent `3x3` (`stride=1`) layers, and why does receptive field size matter in dense tasks like U-Net segmentation?",
+      options: [
+        "Every downsampling stage multiplies the input-space jump of all deeper layers by 2, accelerating receptive field growth so each output pixel can incorporate broad global context.",
+        "Downsampling shrinks the receptive field of all deeper layers by half because fewer spatial pixels remain, which helps U-Net restrict predictions to isolated $3 \\times 3$ neighbourhoods.",
+        "Downsampling only changes feature-map memory and has zero effect on receptive field size, which depends exclusively on the sum of kernel sizes across convolutional layers."
+      ],
+      answerIndex: 0,
+      explanation: "A layer's receptive field grows recursively as $r_l = r_{l-1} + (k_l - 1) \\cdot j_{l-1}$, where the cumulative jump $j_l = j_{l-1} \\cdot s_l$ doubles after every `stride=2` stage. Thus early downsampling dramatically accelerates receptive field growth so deep bottleneck neurons see large regions (or the entire image), giving U-Net global semantic context to classify ambiguous local pixels. Options B and C contradict how cumulative stride governs receptive field growth.",
+      sourceSection: "## 5. CNN receptive field"
+    },
+    {
+      id: "05-q31",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "concept_mechanism",
+      topic: "Train vs Eval Spatial Transforms in Transfer Learning",
+      difficulty: "medium",
+      question: "When fine-tuning an ImageNet-pretrained `ResNet-18` on variable-sized natural photos, training uses `RandomResizedCrop(224)` + `RandomHorizontalFlip()`, while evaluation uses `Resize(256)` + `CenterCrop(224)`. Why is `Resize(256)` + `CenterCrop(224)` used at evaluation instead of `Resize((224, 224))` or `RandomResizedCrop(224)`?",
+      options: [
+        "Because `Resize((224, 224))` raises a `ValueError` on non-square PIL images, whereas `Resize(256)` automatically pads rectangular images with black borders.",
+        "Because `CenterCrop(224)` randomly shifts the crop window across test epochs to simulate test-time augmentation, whereas `Resize(256)` normalises RGB intensities.",
+        "Because `Resize(256)` preserves the image's aspect ratio by scaling the shorter edge to 256 and `CenterCrop(224)` deterministically extracts a distortion-free `224 x 224` crop."
+      ],
+      answerIndex: 2,
+      explanation: "Passing a single integer `Resize(256)` scales the shorter side to `256` while preserving aspect ratio (avoiding the stretching distortion of `Resize((224, 224))`), and `CenterCrop(224)` deterministically takes the central `224 x 224` region—matching ImageNet's standard evaluation protocol without the randomness of `RandomResizedCrop`. Option A is false (`Resize((224, 224))` runs without error, just distorts aspect ratio); Option B falsely claims `CenterCrop` is random.",
+      sourceSection: "## 2. Transfer learning from ImageNet to Bees and Ants"
+    },
+    {
+      id: "05-q32",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Fine-Tuning Learning Rate & Catastrophic Forgetting",
+      difficulty: "medium",
+      question: "During full fine-tuning of an ImageNet-pretrained `ResNet-18` on a 250-image target dataset, a practitioner accidentally sets `Adam(model.parameters(), lr=1e-1)` instead of `lr=1e-4`. After 30 epochs, validation accuracy stalls near ~55% (similar to training from scratch). What is the most likely cause?",
+      options: [
+        "`Adam` ignores `lr=1e-1` on pretrained checkpoints and freezes all convolutional layers, leaving only the randomly initialised `model.fc` to train on noisy gradients.",
+        "Large gradients from the random `model.fc` scaled by `lr=1e-1` overwrite and destroy the pretrained backbone filters before alignment.",
+        "Setting `lr=1e-1` forces `AdaptiveAvgPool2d` to average over negative activations, collapsing all 512 feature channels to identical constants after epoch 1."
+      ],
+      answerIndex: 1,
+      explanation: "When fine-tuning a pretrained backbone, the newly attached `model.fc` starts with random weights and produces large, noisy initial gradients. Multiplying those gradients by an aggressive `lr=1e-1` takes massive parameter steps that destroy the carefully learned ImageNet filters (catastrophic forgetting), erasing the benefit of transfer learning. Using a small learning rate (e.g., `1e-4`, or warming up `model.fc` first) gently adapts pretrained weights. Options A and C invent nonexistent PyTorch behaviours.",
+      sourceSection: "## 4. Transfer learning"
+    },
+    {
+      id: "05-q33",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Zero-Shot Evaluation After Replacing the Classifier Head",
+      difficulty: "hard",
+      question: "You load an ImageNet-pretrained `ResNet-18`, freeze all backbone layers, replace `model.fc = nn.Linear(512, 2)`, and immediately run `evaluate(model, test_loader)` **before** any training epochs. Why is test accuracy near chance (~50%, or skewed strongly toward one class) despite the high-quality pretrained features?",
+      options: [
+        "The backbone extracts rich 512-dim features, but the newly created `model.fc` has random weights and biases that have not yet learned any decision boundary separating the 2 classes.",
+        "Freezing the backbone sets `model.eval()` on `conv1`–`layer4` while leaving `BatchNorm2d` weights uninitialised until at least one `optimizer.step()` has executed.",
+        "ImageNet features are strictly orthogonal to binary classification tasks until `AdaptiveAvgPool2d` is retrained to output 2 channels instead of 512."
+      ],
+      answerIndex: 0,
+      explanation: "Even though the pretrained backbone maps images into a linearly separable 512-dimensional feature space, the newly instantiated `nn.Linear(512, 2)` head starts with random weights and biases—so its initial linear projection produces uncalibrated random class assignments (often heavily biased toward whichever random logit happens to be larger). Training only `model.fc` quickly aligns that hyperplane. Option B is false (pretrained BN weights/stats are already loaded); Option C is false (`AdaptiveAvgPool2d` has no trainable weights and preserves 512 channels).",
+      sourceSection: "## 2. Transfer learning from ImageNet to Bees and Ants"
+    },
+    {
+      id: "05-q34",
+      type: "mcq",
+      category: "conceptual",
+      archetype: "diagnosis_theory",
+      topic: "Max Unpooling vs Bilinear Upsample + Conv in Decoders",
+      difficulty: "hard",
+      question: "A segmentation model originally uses `MaxPool2d(return_indices=True)` in the encoder paired with `MaxUnpool2d` in the decoder. If you replace the encoder with a pretrained `ResNet-18` (which downsamples via strided convolutions in `layer2`–`layer4`), why can you no longer use `MaxUnpool2d` at those stages, and what is a standard replacement?",
+      options: [
+        "`MaxUnpool2d` requires `in_channels == out_channels` and cannot run on `float32` tensors; replace it with `nn.AdaptiveAvgPool2d` to upsample feature maps back to full resolution.",
+        "`MaxUnpool2d` only works on square power-of-two resolutions; replace it with `nn.Conv2d(..., stride=2)` to double spatial dimensions without checkerboard artifacts.",
+        "`MaxUnpool2d` requires saved `argmax` indices that strided convs do not produce; use `nn.Upsample(scale_factor=2, mode='bilinear')` + `nn.Conv2d`."
+      ],
+      answerIndex: 2,
+      explanation: "`MaxUnpool2d` places activations back into the exact spatial positions recorded by a paired `MaxPool2d(return_indices=True)`. Because ResNet stages downsample using `stride=2` convolutions instead of max pooling, no pooling indices exist to feed `MaxUnpool2d`. Using `nn.Upsample` (nearest or bilinear) + `nn.Conv2d` (or `ConvTranspose2d` with `k` divisible by `s`) upsamples cleanly without requiring encoder indices and avoids checkerboard artifacts. Option A misstates `AdaptiveAvgPool2d` (used for pooling, not standard U-Net upsampling); Option B confuses strided `Conv2d` (downsampling) with upsampling.",
+      sourceSection: "## 3. U-nets and upsampling"
+    },
+    {
+      id: "05-q35",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "ResNet-18 Input Stem Shape Trace on 300x300 Images",
+      difficulty: "medium",
+      question: "A batch of `300 x 300` RGB images `x` of shape `(4, 3, 300, 300)` enters the ResNet-18 input stem below (defaults: `dilation=1`):\n```python\nstem = nn.Sequential(\n    nn.Conv2d(3, 64, kernel_size=7, stride=2, padding=3, bias=False),\n    nn.BatchNorm2d(64),\n    nn.ReLU(inplace=True),\n    nn.MaxPool2d(kernel_size=3, stride=2, padding=1)\n)\ny = stem(x)\n```\nWhat is the exact shape of `y`?",
+      options: [
+        "`(4, 64, 74, 74)`",
+        "`(4, 64, 75, 75)`",
+        "`(4, 64, 76, 76)`"
+      ],
+      answerIndex: 1,
+      explanation: "Trace both downsampling operations:\n1. `Conv2d(3, 64, k=7, s=2, p=3)`: $H_1 = \\lfloor (300 + 2(3) - 7)/2 \\rfloor + 1 = \\lfloor 299/2 \\rfloor + 1 = 149 + 1 = 150 \\implies$ `(4, 64, 150, 150)`.\n2. `MaxPool2d(k=3, s=2, p=1)`: $H_2 = \\lfloor (150 + 2(1) - 3)/2 \\rfloor + 1 = \\lfloor 149/2 \\rfloor + 1 = 74 + 1 = 75 \\implies$ `(4, 64, 75, 75)`.\nOption A (`74`) forgets the `+1` in the `MaxPool2d` formula; Option C (`76`) rounds `149 / 2` up to `75` before adding `1`.",
+      sourceSection: "## 1. Inspection of CNN filters"
+    },
+    {
+      id: "05-q36",
+      type: "mcq",
+      category: "code",
+      archetype: "shape_trace",
+      topic: "Inception Multi-Branch Parallel Concatenation Trace",
+      difficulty: "hard",
+      question: "An input feature map `x` of shape `(8, 192, 28, 28)` passes through four parallel Inception branches (all `Conv2d` defaults: `stride=1, dilation=1`):\n```python\nb1 = nn.Conv2d(192, 64, kernel_size=1)(x)\nb2 = nn.Conv2d(96, 128, kernel_size=3, padding=1)(nn.Conv2d(192, 96, kernel_size=1)(x))\nb3 = nn.Conv2d(32, 32, kernel_size=(7, 1), padding=(3, 0))(\n        nn.Conv2d(16, 32, kernel_size=(1, 7), padding=(0, 3))(\n            nn.Conv2d(192, 16, kernel_size=1)(x)))\nb4 = nn.Conv2d(192, 32, kernel_size=1)(nn.MaxPool2d(kernel_size=3, stride=1, padding=1)(x))\nout = torch.cat([b1, b2, b3, b4], dim=1)\n```\nWhat is the exact shape of `out`?",
+      options: [
+        "`(8, 256, 28, 28)`",
+        "`(8, 256, 26, 26)`",
+        "`(8, 352, 28, 28)`"
+      ],
+      answerIndex: 0,
+      explanation: "Check spatial size and channels for each branch:\n- `b1`: `1x1` conv preserves `28x28`, `64` ch $\\implies$ `(8, 64, 28, 28)`.\n- `b2`: `1x1` then `3x3` (`p=1`) preserves `28x28`, `128` ch $\\implies$ `(8, 128, 28, 28)`.\n- `b3`: `1x7` (`p=(0,3)`) gives $28 + 6 - 7 + 1 = 28$ along width, `7x1` (`p=(3,0)`) preserves `28` along height, `32` ch $\\implies$ `(8, 32, 28, 28)`.\n- `b4`: `MaxPool2d(k=3, s=1, p=1)` preserves `28x28`, then `1x1` conv gives `32` ch $\\implies$ `(8, 32, 28, 28)`.\nConcatenating along `dim=1`: $64 + 128 + 32 + 32 = 256 \\implies$ `(8, 256, 28, 28)`. Option B assumes `MaxPool2d` shrinks spatial size; Option C mistakenly adds intermediate bottleneck channels (`96`) into the sum.",
+      sourceSection: "## 2. Important CNN architectures"
+    },
+    {
+      id: "05-q37",
+      type: "mcq",
+      category: "code",
+      archetype: "param_count",
+      topic: "Factorised 1x7 + 7x1 vs Standard 7x7 Conv Params",
+      difficulty: "medium",
+      question: "Compare the trainable parameter counts of two Inception-style alternatives operating on `32` input and `32` output channels (all layers use `bias=False`):\n```python\nstandard = nn.Conv2d(32, 32, kernel_size=7, padding=3, bias=False)\nfactorised = nn.Sequential(\n    nn.Conv2d(32, 32, kernel_size=(1, 7), padding=(0, 3), bias=False),\n    nn.ReLU(),\n    nn.Conv2d(32, 32, kernel_size=(7, 1), padding=(3, 0), bias=False)\n)\n```\nWhat are the exact trainable parameter counts of `standard` and `factorised`?",
+      options: [
+        "`standard`: `50,176`; `factorised`: `7,168`",
+        "`standard`: `50,208`; `factorised`: `14,400`",
+        "`standard`: `50,176`; `factorised`: `14,336`"
+      ],
+      answerIndex: 2,
+      explanation: "Calculate each module with `bias=False` (`ReLU` has 0 params):\n- `standard`: $32 \\times 32 \\times 7 \\times 7 = 1,024 \\times 49 = 50,176$.\n- `factorised`: first conv has $32 \\times 32 \\times 1 \\times 7 = 7,168$, and second conv has $32 \\times 32 \\times 7 \\times 1 = 7,168$, totalling $14,336$ (~71.4% fewer parameters for the same $7 \\times 7$ receptive field!).\nOption A counts only one of the two factorised layers (`7,168`); Option B forgets `bias=False` (`+32` and `+64`).",
+      sourceSection: "## 2. Important CNN architectures"
+    },
+    {
+      id: "05-q38",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "CPU/GPU Device Mismatch After Replacing model.fc",
+      difficulty: "medium",
+      question: "A developer adapts a pretrained `ResNet-18` on a CUDA GPU for 2-class transfer learning:\n```python\nmodel = models.resnet18(weights=ResNet18_Weights.DEFAULT).to(\"cuda\")\nfor p in model.parameters():\n    p.requires_grad = False\nmodel.fc = nn.Linear(512, 2)\nout = model(torch.randn(16, 3, 224, 224, device=\"cuda\"))\n```\nWhat happens when the final line executes?",
+      options: [
+        "It succeeds because assigning `model.fc = nn.Linear(512, 2)` automatically moves the new submodule to whatever device `model` currently resides on.",
+        "It raises a `RuntimeError` (device mismatch) at `model.fc`, because the newly created `nn.Linear(512, 2)` defaults to CPU while incoming activations are on CUDA.",
+        "It succeeds but silently executes the entire `ResNet-18` forward pass on CPU by copying the CUDA input tensor back to host memory."
+      ],
+      answerIndex: 1,
+      explanation: "Assigning a freshly constructed `nn.Module` to an attribute of a GPU model does **not** automatically move it to GPU—`nn.Linear(512, 2)` is initialised on CPU. When the CUDA feature tensor `(16, 512)` reaches `model.fc`, PyTorch immediately raises a `RuntimeError` (`Expected all tensors to be on the same device`). Fix: call `model.fc = nn.Linear(512, 2).to(\"cuda\")` or call `model.to(\"cuda\")` *after* replacing the head. Options A and C falsely assume automatic device migration.",
+      sourceSection: "## 2. Transfer learning from ImageNet to Bees and Ants"
+    },
+    {
+      id: "05-q39",
+      type: "mcq",
+      category: "code",
+      archetype: "debug_code",
+      topic: "U-Net Odd-Resolution Skip Concatenation Crash",
+      difficulty: "hard",
+      question: "A U-Net processes an odd-sized image batch `x` of shape `(4, 3, 57, 57)`:\n```python\nskip = self.enc_conv(x)                     # (4, 64, 57, 57)\ndown = nn.MaxPool2d(2, 2)(skip)             # floor division\nbottleneck = self.bot_conv(down)            # preserves spatial size, 128 ch\nup = nn.ConvTranspose2d(128, 64, kernel_size=2, stride=2)(bottleneck)\nmerged = torch.cat([up, skip], dim=1)\n```\nWhat happens on `torch.cat([up, skip], dim=1)`, and why?",
+      options: [
+        "It raises a `RuntimeError`: `MaxPool2d` floors `57 -> 28`, so `ConvTranspose2d` upsamples `28 -> 56`, mismatching `skip`'s `57 x 57` spatial dimensions.",
+        "It succeeds with shape `(4, 128, 57, 57)` because `torch.cat` automatically zero-pads the smaller tensor along mismatched trailing spatial dimensions.",
+        "It raises a `RuntimeError` because `ConvTranspose2d(128, 64, k=2, s=2)` outputs `58 x 58` on `28 x 28` inputs, exceeding `skip`'s `57 x 57` size by 1 pixel."
+      ],
+      answerIndex: 0,
+      explanation: "`MaxPool2d(2, 2)` uses floor division, mapping `57` to $\\lfloor 57/2 \\rfloor = 28$ (dropping 1 trailing pixel). `ConvTranspose2d(k=2, s=2, p=0)` then maps `28` to $(28 - 1) \\cdot 2 + 2 = 56$. Because `up` is `(4, 64, 56, 56)` while `skip` is `(4, 64, 57, 57)`, `torch.cat([up, skip], dim=1)` immediately raises a `RuntimeError` (fix: center-crop `skip`, pad `up`, or use inputs divisible by $2^k$). Option B is false (`torch.cat` never auto-pads); Option C miscalculates `(28 - 1)*2 + 2 = 56` as `58`.",
+      sourceSection: "## 3. U-nets and upsampling"
     }
   ]
 });
