@@ -252,6 +252,118 @@
       border-color: var(--accent);
     }
 
+    /* Multi-select checkbox dropdowns */
+    .multi-select {
+      position: relative;
+      width: 100%;
+    }
+
+    .multi-select-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 400;
+      text-align: left;
+    }
+
+    .multi-select-trigger:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: #b8c2d6;
+    }
+
+    .multi-select.open .multi-select-trigger {
+      border-color: var(--accent);
+      background: var(--surface);
+    }
+
+    .multi-select-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .multi-select-caret {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .multi-select-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      min-width: 100%;
+      width: max-content;
+      max-width: min(340px, 86vw);
+      max-height: 300px;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(22, 27, 38, 0.14);
+      z-index: 60;
+      padding: 6px;
+    }
+
+    .multi-select.open .multi-select-menu {
+      display: block;
+    }
+
+    .multi-select-actions {
+      display: flex;
+      gap: 6px;
+      padding: 4px 4px 8px;
+      margin-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .multi-select-actions button {
+      flex: 1;
+      padding: 4px 8px;
+      font-size: 0.76rem;
+      border-radius: 6px;
+    }
+
+    .multi-select-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      color: var(--text);
+      text-transform: none;
+      letter-spacing: normal;
+      font-weight: 400;
+      user-select: none;
+    }
+
+    .multi-select-option:hover {
+      background: var(--surface-2);
+    }
+
+    .multi-select-option input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
     .filter-toggles {
       display: flex;
       gap: 8px;
@@ -654,18 +766,45 @@
 
     <section class="filters-card" aria-label="Question filters">
       <div class="filter-field">
-        <label for="filter-module">Module</label>
-        <select id="filter-module">
-          <option value="all">All Modules</option>
-        </select>
+        <label>Modules</label>
+        <div id="ms-module" class="multi-select">
+          <button id="btn-ms-module" type="button" class="multi-select-trigger" aria-haspopup="true" aria-expanded="false">
+            <span id="label-ms-module" class="multi-select-label">All Modules</span>
+            <span class="multi-select-caret">▾</span>
+          </button>
+          <div id="menu-ms-module" class="multi-select-menu" role="group" aria-label="Select modules">
+            <div class="multi-select-actions">
+              <button id="btn-mod-all" type="button">Select All</button>
+              <button id="btn-mod-none" type="button">Select None</button>
+            </div>
+            <div id="list-ms-module"></div>
+          </div>
+        </div>
       </div>
       <div class="filter-field">
-        <label for="filter-category">Category</label>
-        <select id="filter-category">
-          <option value="all">All Categories</option>
-          <option value="conceptual">Conceptual</option>
-          <option value="code">Code &amp; Shapes</option>
-        </select>
+        <label>Categories</label>
+        <div id="ms-category" class="multi-select">
+          <button id="btn-ms-category" type="button" class="multi-select-trigger" aria-haspopup="true" aria-expanded="false">
+            <span id="label-ms-category" class="multi-select-label">All Categories (2)</span>
+            <span class="multi-select-caret">▾</span>
+          </button>
+          <div id="menu-ms-category" class="multi-select-menu" role="group" aria-label="Select categories">
+            <div class="multi-select-actions">
+              <button id="btn-cat-all" type="button">Select All</button>
+              <button id="btn-cat-none" type="button">Select None</button>
+            </div>
+            <div id="list-ms-category">
+              <label class="multi-select-option">
+                <input type="checkbox" value="conceptual" checked />
+                <span>Conceptual</span>
+              </label>
+              <label class="multi-select-option">
+                <input type="checkbox" value="code" checked />
+                <span>Code &amp; Shapes</span>
+              </label>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="filter-field">
         <label for="filter-archetype">Archetype</label>
@@ -688,6 +827,8 @@
         <div class="toggle-group">
           <button id="btn-missed-only" type="button">Missed Only: Off</button>
           <button id="btn-clear-filters" type="button">Clear Filters</button>
+          <button id="btn-export-txt" type="button" disabled title="Download all missed questions &amp; worked solutions as a text file">Export Missed .txt (0)</button>
+          <button id="btn-export-csv" type="button" disabled title="Download all missed questions &amp; worked solutions as a CSV spreadsheet">Export Missed .csv (0)</button>
         </div>
         <span id="match-count" class="match-count">0 matching questions</span>
       </div>
@@ -728,8 +869,8 @@
         shuffle: false,
         missedOnly: false,
         filters: {
-          module: "all",
-          category: "all",
+          modules: new Set(),
+          categories: new Set(["conceptual", "code"]),
           archetype: "all",
           topic: "all"
         },
@@ -751,12 +892,26 @@
       const elStatModules = document.getElementById("stat-modules");
       const elBarCorrect = document.getElementById("bar-correct");
       const elBarMissed = document.getElementById("bar-missed");
-      const elFilterModule = document.getElementById("filter-module");
-      const elFilterCategory = document.getElementById("filter-category");
+      const elMsModule = document.getElementById("ms-module");
+      const elBtnMsModule = document.getElementById("btn-ms-module");
+      const elLabelMsModule = document.getElementById("label-ms-module");
+      const elListMsModule = document.getElementById("list-ms-module");
+      const elBtnModAll = document.getElementById("btn-mod-all");
+      const elBtnModNone = document.getElementById("btn-mod-none");
+
+      const elMsCategory = document.getElementById("ms-category");
+      const elBtnMsCategory = document.getElementById("btn-ms-category");
+      const elLabelMsCategory = document.getElementById("label-ms-category");
+      const elListMsCategory = document.getElementById("list-ms-category");
+      const elBtnCatAll = document.getElementById("btn-cat-all");
+      const elBtnCatNone = document.getElementById("btn-cat-none");
+
       const elFilterArchetype = document.getElementById("filter-archetype");
       const elFilterTopic = document.getElementById("filter-topic");
       const elBtnMissedOnly = document.getElementById("btn-missed-only");
       const elBtnClearFilters = document.getElementById("btn-clear-filters");
+      const elBtnExportTxt = document.getElementById("btn-export-txt");
+      const elBtnExportCsv = document.getElementById("btn-export-csv");
       const elBtnShuffle = document.getElementById("btn-shuffle");
       const elBtnReset = document.getElementById("btn-reset");
       const elMatchCount = document.getElementById("match-count");
@@ -882,21 +1037,90 @@
         }
       }
 
-      function populateModuleFilter() {
-        elFilterModule.innerHTML = '<option value="all">All Modules</option>';
-        state.modules.forEach(function (mod) {
-          const opt = document.createElement("option");
-          opt.value = mod.moduleId;
-          opt.textContent = `${mod.moduleTitle} (${mod.questions.length})`;
-          elFilterModule.appendChild(opt);
+      function updateModuleTriggerLabel() {
+        const total = state.modules.length;
+        const selected = state.modules.filter(function (m) {
+          return state.filters.modules.has(m.moduleId);
         });
+        if (total > 0 && selected.length === total) {
+          elLabelMsModule.textContent = `All Modules (${total})`;
+        } else if (selected.length === 0) {
+          elLabelMsModule.textContent = "No Modules selected";
+        } else if (selected.length === 1) {
+          elLabelMsModule.textContent = selected[0].moduleTitle;
+        } else if (selected.length <= 3) {
+          const ids = selected.map(function (m) { return m.moduleId; }).join(", ");
+          elLabelMsModule.textContent = `${selected.length} Modules (${ids})`;
+        } else {
+          elLabelMsModule.textContent = `${selected.length} of ${total} Modules`;
+        }
+      }
+
+      function updateCategoryTriggerLabel() {
+        const allCats = Object.keys(CATEGORY_LABELS);
+        const selected = allCats.filter(function (c) {
+          return state.filters.categories.has(c);
+        });
+        if (selected.length === allCats.length) {
+          elLabelMsCategory.textContent = `All Categories (${allCats.length})`;
+        } else if (selected.length === 0) {
+          elLabelMsCategory.textContent = "No Categories selected";
+        } else {
+          elLabelMsCategory.textContent = selected.map(function (c) {
+            return CATEGORY_LABELS[c];
+          }).join(", ");
+        }
+      }
+
+      function syncCategoryCheckboxes() {
+        elListMsCategory.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+          cb.checked = state.filters.categories.has(cb.value);
+        });
+        updateCategoryTriggerLabel();
+      }
+
+      function syncModuleCheckboxes() {
+        elListMsModule.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+          cb.checked = state.filters.modules.has(cb.value);
+        });
+        updateModuleTriggerLabel();
+      }
+
+      function populateModuleFilter() {
+        state.filters.modules = new Set(state.modules.map(function (m) { return m.moduleId; }));
+        elListMsModule.innerHTML = "";
+        state.modules.forEach(function (mod) {
+          const lbl = document.createElement("label");
+          lbl.className = "multi-select-option";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.value = mod.moduleId;
+          cb.checked = true;
+          cb.addEventListener("change", function () {
+            if (cb.checked) {
+              state.filters.modules.add(mod.moduleId);
+            } else {
+              state.filters.modules.delete(mod.moduleId);
+            }
+            updateModuleTriggerLabel();
+            populateTopicFilter();
+            applyFilters(true);
+          });
+          const span = document.createElement("span");
+          span.textContent = `${mod.moduleTitle} (${mod.questions.length})`;
+          lbl.appendChild(cb);
+          lbl.appendChild(span);
+          elListMsModule.appendChild(lbl);
+        });
+        updateModuleTriggerLabel();
+        updateCategoryTriggerLabel();
       }
 
       function populateTopicFilter() {
         const currentTopic = state.filters.topic;
         const pool = state.allQuestions.filter(function (q) {
-          if (state.filters.module !== "all" && q._moduleId !== state.filters.module) return false;
-          if (state.filters.category !== "all" && q.category !== state.filters.category) return false;
+          if (!state.filters.modules.has(q._moduleId)) return false;
+          if (!state.filters.categories.has(q.category)) return false;
           if (state.filters.archetype !== "all" && q.archetype !== state.filters.archetype) return false;
           return true;
         });
@@ -932,8 +1156,8 @@
       function applyFilters(resetIndex) {
         const missedSet = new Set(state.progress.missed);
         let list = state.allQuestions.filter(function (q) {
-          if (state.filters.module !== "all" && q._moduleId !== state.filters.module) return false;
-          if (state.filters.category !== "all" && q.category !== state.filters.category) return false;
+          if (!state.filters.modules.has(q._moduleId)) return false;
+          if (!state.filters.categories.has(q.category)) return false;
           if (state.filters.archetype !== "all" && q.archetype !== state.filters.archetype) return false;
           if (state.filters.topic !== "all" && q.topic !== state.filters.topic) return false;
           if (state.missedOnly && !missedSet.has(q.id)) return false;
@@ -977,6 +1201,12 @@
         elStatMissed.textContent = String(missedCount);
         elStatAccuracy.textContent = answeredCount > 0 ? `${Math.round((correctCount / answeredCount) * 100)}%` : "—";
         elStatModules.textContent = String(state.modules.length);
+
+        const activeMissed = state.progress.missed.filter(function (id) { return validIds.has(id); }).length;
+        elBtnExportTxt.textContent = `Export Missed .txt (${activeMissed})`;
+        elBtnExportCsv.textContent = `Export Missed .csv (${activeMissed})`;
+        elBtnExportTxt.disabled = activeMissed === 0;
+        elBtnExportCsv.disabled = activeMissed === 0;
 
         const pctCorrect = total > 0 ? (correctCount / total) * 100 : 0;
         const pctMissed = total > 0 ? (missedCount / total) * 100 : 0;
@@ -1154,15 +1384,75 @@
         enhanceRenderedMathAndCode(elQuizRoot);
       }
 
+      function closeAllDropdowns() {
+        elMsModule.classList.remove("open");
+        elBtnMsModule.setAttribute("aria-expanded", "false");
+        elMsCategory.classList.remove("open");
+        elBtnMsCategory.setAttribute("aria-expanded", "false");
+      }
+
       function bindGlobalEvents() {
-        elFilterModule.addEventListener("change", function () {
-          state.filters.module = elFilterModule.value;
+        elBtnMsModule.addEventListener("click", function (e) {
+          e.stopPropagation();
+          const willOpen = !elMsModule.classList.contains("open");
+          closeAllDropdowns();
+          if (willOpen) {
+            elMsModule.classList.add("open");
+            elBtnMsModule.setAttribute("aria-expanded", "true");
+          }
+        });
+
+        elBtnMsCategory.addEventListener("click", function (e) {
+          e.stopPropagation();
+          const willOpen = !elMsCategory.classList.contains("open");
+          closeAllDropdowns();
+          if (willOpen) {
+            elMsCategory.classList.add("open");
+            elBtnMsCategory.setAttribute("aria-expanded", "true");
+          }
+        });
+
+        elMsModule.addEventListener("click", function (e) { e.stopPropagation(); });
+        elMsCategory.addEventListener("click", function (e) { e.stopPropagation(); });
+        document.addEventListener("click", closeAllDropdowns);
+
+        elBtnModAll.addEventListener("click", function () {
+          state.filters.modules = new Set(state.modules.map(function (m) { return m.moduleId; }));
+          syncModuleCheckboxes();
           populateTopicFilter();
           applyFilters(true);
         });
 
-        elFilterCategory.addEventListener("change", function () {
-          state.filters.category = elFilterCategory.value;
+        elBtnModNone.addEventListener("click", function () {
+          state.filters.modules = new Set();
+          syncModuleCheckboxes();
+          populateTopicFilter();
+          applyFilters(true);
+        });
+
+        elListMsCategory.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+          cb.addEventListener("change", function () {
+            if (cb.checked) {
+              state.filters.categories.add(cb.value);
+            } else {
+              state.filters.categories.delete(cb.value);
+            }
+            updateCategoryTriggerLabel();
+            populateTopicFilter();
+            applyFilters(true);
+          });
+        });
+
+        elBtnCatAll.addEventListener("click", function () {
+          state.filters.categories = new Set(Object.keys(CATEGORY_LABELS));
+          syncCategoryCheckboxes();
+          populateTopicFilter();
+          applyFilters(true);
+        });
+
+        elBtnCatNone.addEventListener("click", function () {
+          state.filters.categories = new Set();
+          syncCategoryCheckboxes();
           populateTopicFilter();
           applyFilters(true);
         });
@@ -1186,10 +1476,13 @@
         });
 
         elBtnClearFilters.addEventListener("click", function () {
-          state.filters = { module: "all", category: "all", archetype: "all", topic: "all" };
+          state.filters.modules = new Set(state.modules.map(function (m) { return m.moduleId; }));
+          state.filters.categories = new Set(Object.keys(CATEGORY_LABELS));
+          state.filters.archetype = "all";
+          state.filters.topic = "all";
           state.missedOnly = false;
-          elFilterModule.value = "all";
-          elFilterCategory.value = "all";
+          syncModuleCheckboxes();
+          syncCategoryCheckboxes();
           elFilterArchetype.value = "all";
           elBtnMissedOnly.classList.remove("active");
           elBtnMissedOnly.textContent = "Missed Only: Off";
@@ -1210,6 +1503,146 @@
           saveProgress();
           updateStats();
           applyFilters(false);
+        });
+
+        function getMissedRecords() {
+          const byId = {};
+          state.allQuestions.forEach(function (q) { byId[q.id] = q; });
+          const letters = ["A", "B", "C", "D"];
+          return state.progress.missed
+            .map(function (id) { return byId[id]; })
+            .filter(Boolean)
+            .map(function (q) {
+              const saved = state.progress.answered[q.id] || {};
+              const opts = q.options || [];
+              const yourIdx = typeof saved.selectedIndex === "number" ? saved.selectedIndex : null;
+              const yourAns = yourIdx !== null && opts[yourIdx] !== undefined
+                ? `${letters[yourIdx] || yourIdx + 1}. ${opts[yourIdx]}`
+                : "N/A";
+              const correctAns = typeof q.answerIndex === "number" && opts[q.answerIndex] !== undefined
+                ? `${letters[q.answerIndex] || q.answerIndex + 1}. ${opts[q.answerIndex]}`
+                : "See explanation";
+              return {
+                module: q._moduleTitle,
+                id: q.id,
+                topic: q.topic || "General",
+                difficulty: q.difficulty || "",
+                archetype: ARCHETYPE_LABELS[q.archetype] || q.archetype || "",
+                question: q.question || "",
+                yourAnswer: yourAns,
+                correctAnswer: correctAns,
+                explanation: q.explanation || "",
+                sourceSection: q.sourceSection || ""
+              };
+            });
+        }
+
+        function triggerDownload(filename, content, mimeType) {
+          const blob = new Blob([content], { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        }
+
+        function dateStamp() {
+          const d = new Date();
+          const pad = function (n) { return String(n).padStart(2, "0"); };
+          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+
+        elBtnExportTxt.addEventListener("click", function () {
+          const records = getMissedRecords();
+          if (records.length === 0) return;
+
+          const topicCounts = {};
+          records.forEach(function (r) {
+            const key = `${r.module} — ${r.topic}`;
+            topicCounts[key] = (topicCounts[key] || 0) + 1;
+          });
+
+          const lines = [
+            "DEEP LEARNING EXAM PREP — MISSED QUESTIONS REVIEW",
+            `Exported: ${new Date().toLocaleString()}`,
+            `Total Missed: ${records.length}`,
+            "",
+            "TOPICS TO REVIEW:",
+            ...Object.keys(topicCounts).sort().map(function (k) {
+              return `  - ${k} (${topicCounts[k]})`;
+            }),
+            "",
+            "========================================================================",
+            ""
+          ];
+
+          records.forEach(function (r, idx) {
+            lines.push(`[${idx + 1}/${records.length}] ${r.id} | ${r.module}`);
+            lines.push(`Topic: ${r.topic} | Difficulty: ${r.difficulty} | Type: ${r.archetype}`);
+            lines.push("");
+            lines.push("QUESTION:");
+            lines.push(r.question);
+            lines.push("");
+            lines.push(`YOUR ANSWER:    ${r.yourAnswer}`);
+            lines.push(`CORRECT ANSWER: ${r.correctAnswer}`);
+            lines.push("");
+            lines.push("EXPLANATION:");
+            lines.push(r.explanation);
+            if (r.sourceSection) {
+              lines.push(`Source: ${r.sourceSection}`);
+            }
+            lines.push("");
+            lines.push("------------------------------------------------------------------------");
+            lines.push("");
+          });
+
+          triggerDownload(`dl_quiz_missed_${dateStamp()}.txt`, lines.join("\n"), "text/plain;charset=utf-8");
+        });
+
+        elBtnExportCsv.addEventListener("click", function () {
+          const records = getMissedRecords();
+          if (records.length === 0) return;
+
+          const csvEscape = function (val) {
+            const s = String(val == null ? "" : val);
+            return `"${s.replace(/"/g, '""')}"`;
+          };
+
+          const headers = [
+            "Module",
+            "Question ID",
+            "Topic",
+            "Difficulty",
+            "Archetype",
+            "Question",
+            "Your Answer",
+            "Correct Answer",
+            "Explanation",
+            "Source Section"
+          ];
+
+          const rows = [headers.map(csvEscape).join(",")];
+          records.forEach(function (r) {
+            rows.push([
+              r.module,
+              r.id,
+              r.topic,
+              r.difficulty,
+              r.archetype,
+              r.question,
+              r.yourAnswer,
+              r.correctAnswer,
+              r.explanation,
+              r.sourceSection
+            ].map(csvEscape).join(","));
+          });
+
+          // UTF-8 BOM so Excel opens Unicode/math cleanly
+          const csvContent = "\uFEFF" + rows.join("\r\n");
+          triggerDownload(`dl_quiz_missed_${dateStamp()}.csv`, csvContent, "text/csv;charset=utf-8");
         });
 
         // Keyboard shortcuts
